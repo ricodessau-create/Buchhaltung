@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:background="#F3F4F6">
+
+    <EditText
+        android:id="@+id/inputNumber"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Rechnungsnummer"
+        android:layout_marginBottom="12dp" />
+
+    <EditText
+        android:id="@+id/inputDate"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Datum (YYYY-MM-DD)"
+        android:layout_marginBottom="12dp" />
+
+    <EditText
+        android:id="@+id/inputCustomer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Kunde"
+        android:layout_marginBottom="12dp" />
+
+    <EditText
+        android:id="@+id/inputNet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Netto-Betrag"
+        android:inputType="numberDecimal"
+        android:layout_marginBottom="12dp" />
+
+    <EditText
+        android:id="@+id/inputTax"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="MwSt (%)"
+        android:inputType="numberDecimal"
+        android:text="19"
+        android:layout_marginBottom="12dp" />
+
+    <EditText
+        android:id="@+id/inputStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Status (open/paid/cancelled)"
+        android:layout_marginBottom="16dp" />
+
+    <Button
+        android:id="@+id/btnSaveInvoice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Rechnung speichern"
+        android:layout_marginBottom="24dp" />
+
+    <ListView
+        android:id="@+id/listInvoices"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+</LinearLayout>
