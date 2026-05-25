@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@color/md_theme_background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:background="@android:color/white"
+        android:elevation="2dp">
+
+        <EditText
+            android:id="@+id/inputNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Rechnungsnummer" />
+
+        <EditText
+            android:id="@+id/inputDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Datum (YYYY-MM-DD)" />
+
+        <EditText
+            android:id="@+id/inputCustomer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Kunde" />
+
+        <EditText
+            android:id="@+id/inputNet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Netto-Betrag"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/inputTax"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="MwSt (%)"
+            android:text="19"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/inputStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Status (open/paid/cancelled)" />
+
+        <Button
+            android:id="@+id/btnAddInvoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Rechnung hinzufügen"
+            android:layout_marginTop="8dp" />
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerInvoices"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1" />
+
+</LinearLayout>
