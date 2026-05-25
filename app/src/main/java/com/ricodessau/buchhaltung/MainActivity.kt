@@ -1,12 +1,12 @@
 package com.ricodessau.buchhaltung
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.ui.setupWithNavController
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.ricodessau.buchhaltung.databinding.ActivityMainBinding
-import com.ricodessau.buchhaltung.ui.dashboard.DashboardActivity
-import com.ricodessau.buchhaltung.ui.invoice.InvoiceActivity
-import com.ricodessau.buchhaltung.ui.transaction.TransactionActivity
 
 class MainActivity : AppCompatActivity() {
 
@@ -17,16 +17,14 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.btnDashboard.setOnClickListener {
-            startActivity(Intent(this, DashboardActivity::class.java))
-        }
+        val toolbar: MaterialToolbar = binding.topAppBar
+        setSupportActionBar(toolbar)
 
-        binding.btnInvoices.setOnClickListener {
-            startActivity(Intent(this, InvoiceActivity::class.java))
-        }
+        val navHostFragment =
+            supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+        val navController = navHostFragment.navController
 
-        binding.btnTransactions.setOnClickListener {
-            startActivity(Intent(this, TransactionActivity::class.java))
-        }
+        val bottomNav: BottomNavigationView = binding.bottomNav
+        bottomNav.setupWithNavController(navController)
     }
 }
