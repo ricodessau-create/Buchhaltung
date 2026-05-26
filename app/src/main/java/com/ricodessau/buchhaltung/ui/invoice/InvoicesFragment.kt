@@ -51,7 +51,8 @@ class InvoicesFragment : Fragment() {
         )
         (binding.inputStatus as AutoCompleteTextView).apply {
             setAdapter(statusAdapter)
-            setText(statusOptionen[0], false) // Standardwert: "Offen"
+            setText(statusOptionen[0], false)
+            setOnClickListener { showDropDown() }
         }
 
         adapter = InvoiceAdapter(
@@ -135,13 +136,13 @@ class InvoicesFragment : Fragment() {
         if (editingInvoice != null) {
             viewModel.update(
                 editingInvoice!!.copy(
-                    number    = number,
-                    date      = date,
-                    customer  = customer,
-                    netAmount = net,
-                    taxRate   = tax,
+                    number      = number,
+                    date        = date,
+                    customer    = customer,
+                    netAmount   = net,
+                    taxRate     = tax,
                     grossAmount = gross,
-                    status    = status.lowercase()
+                    status      = status.lowercase()
                 )
             )
             cancelEditing()
