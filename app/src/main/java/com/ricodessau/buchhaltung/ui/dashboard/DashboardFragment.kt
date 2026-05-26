@@ -6,9 +6,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.TransactionRepository
 import com.ricodessau.buchhaltung.databinding.FragmentDashboardBinding
+import com.ricodessau.buchhaltung.ui.transaction.TransactionAdapter
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -16,12 +18,11 @@ class DashboardFragment : Fragment() {
 
     private var _binding: FragmentDashboardBinding? = null
     private val binding get() = _binding!!
-
     private lateinit var viewModel: DashboardViewModel
+    private lateinit var adapter: TransactionAdapter
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
+        inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentDashboardBinding.inflate(inflater, container, false)
@@ -33,19 +34,28 @@ class DashboardFragment : Fragment() {
         val repo = TransactionRepository(db.transactionDao())
         viewModel = DashboardViewModel(repo)
 
+        adapter = TransactionAdapter {}
+        binding.recyclerRecent.layoutManager = LinearLayoutManager(requireContext())
+        binding.recyclerRecent.adapter = adapter
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.income.collectLatest {
-                binding.textIncome.text = "Einnahmen: %.2f €".format(it)
+                binding.textIncome.text = "%.2f €".format(it)
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.expense.collectLatest {
-                binding.textExpense.text = "Ausgaben: %.2f €".format(it)
+                binding.textExpense.text = "%.2f €".format(it)
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.balance.collectLatest {
-                binding.textBalance.text = "Saldo: %.2f €".format(it)
+                binding.textBalance.text = "%.2f €".format(it)
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.recentTransactions.collectLatest {
+                adapter.submitList(it)
             }
         }
     }
