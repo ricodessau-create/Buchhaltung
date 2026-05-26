@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.data.Transaction
 import com.ricodessau.buchhaltung.databinding.ItemTransactionBinding
 
@@ -15,7 +16,6 @@ class TransactionAdapter(
     object Diff : DiffUtil.ItemCallback<Transaction>() {
         override fun areItemsTheSame(oldItem: Transaction, newItem: Transaction) =
             oldItem.id == newItem.id
-
         override fun areContentsTheSame(oldItem: Transaction, newItem: Transaction) =
             oldItem == newItem
     }
@@ -26,8 +26,16 @@ class TransactionAdapter(
         fun bind(item: Transaction) {
             val typeLabel = if (item.type == "income") "Einnahme" else "Ausgabe"
             binding.textTitle.text = "$typeLabel – ${item.category}"
-            binding.textSubtitle.text = "${item.date} • ${item.description ?: ""}"
-            binding.textAmount.text = "%.2f €".format(item.amount)
+            binding.textSubtitle.text = "${item.date}${if (!item.description.isNullOrEmpty()) " • ${item.description}" else ""}"
+
+            val sign = if (item.type == "income") "+" else "-"
+            binding.textAmount.text = "$sign ${"%.2f".format(item.amount)} €"
+
+            val color = if (item.type == "income")
+                binding.root.context.getColor(R.color.income_green)
+            else
+                binding.root.context.getColor(R.color.expense_red)
+            binding.textAmount.setTextColor(color)
 
             binding.root.setOnLongClickListener {
                 onLongClick(item)
@@ -38,9 +46,7 @@ class TransactionAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TransactionViewHolder {
         val binding = ItemTransactionBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
+            LayoutInflater.from(parent.context), parent, false
         )
         return TransactionViewHolder(binding)
     }
