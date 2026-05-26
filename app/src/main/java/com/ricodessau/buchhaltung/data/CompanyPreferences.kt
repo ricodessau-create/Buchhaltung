@@ -1,0 +1,40 @@
+package com.ricodessau.buchhaltung.data
+
+import android.content.Context
+
+class CompanyPreferences(context: Context) {
+
+    private val prefs = context.getSharedPreferences("company_prefs", Context.MODE_PRIVATE)
+
+    var name: String
+        get() = prefs.getString("name", "") ?: ""
+        set(v) { prefs.edit().putString("name", v).apply() }
+
+    var street: String
+        get() = prefs.getString("street", "") ?: ""
+        set(v) { prefs.edit().putString("street", v).apply() }
+
+    var city: String
+        get() = prefs.getString("city", "") ?: ""
+        set(v) { prefs.edit().putString("city", v).apply() }
+
+    var phone: String
+        get() = prefs.getString("phone", "") ?: ""
+        set(v) { prefs.edit().putString("phone", v).apply() }
+
+    var email: String
+        get() = prefs.getString("email", "") ?: ""
+        set(v) { prefs.edit().putString("email", v).apply() }
+
+    var taxId: String
+        get() = prefs.getString("taxId", "") ?: ""
+        set(v) { prefs.edit().putString("taxId", v).apply() }
+
+    var iban: String
+        get() = prefs.getString("iban", "") ?: ""
+        set(v) { prefs.edit().putString("iban", v).apply() }
+
+    var bank: String
+        get() = prefs.getString("bank", "") ?: ""
+        set(v) { prefs.edit().putString("bank", v).apply() }
+}
