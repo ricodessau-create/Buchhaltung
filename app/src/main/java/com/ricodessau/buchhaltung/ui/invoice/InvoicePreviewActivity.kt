@@ -1,12 +1,9 @@
 package com.ricodessau.buchhaltung.ui.invoice
 
 import android.content.Intent
+import android.graphics.pdf.PdfDocument
 import android.os.Bundle
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
 import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -88,15 +85,12 @@ class InvoicePreviewActivity : AppCompatActivity() {
             else                     -> "#2563EB"
         }
 
-        // Firmenname – Fallback falls noch nicht eingetragen
         val companyName = company.name.ifEmpty { "Mein Unternehmen" }
 
-        // Kontaktzeile unter dem Firmennamen
         val contactLine = listOf(company.street, company.city, company.phone, company.email)
             .filter { it.isNotEmpty() }
             .joinToString(" · ")
 
-        // Fußzeile mit Bankverbindung / Steuernummer
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
             val bankPart = if (company.bank.isNotEmpty()) "IBAN: ${company.iban} (${company.bank})"
@@ -127,104 +121,48 @@ class InvoicePreviewActivity : AppCompatActivity() {
               margin: 24px auto;
               padding: 60px 64px;
               box-sizing: border-box;
-              box-shadow: 0 4px 24px rgba(0,0,0,0.18);
             }
-            .header {
-              display: flex;
-              justify-content: space-between;
-              align-items: flex-start;
-              margin-bottom: 48px;
-              border-bottom: 3px solid #2563EB;
-              padding-bottom: 24px;
-            }
-            .company-block { max-width: 55%; }
-            .company-name {
-              font-size: 26px;
-              font-weight: 700;
-              color: #2563EB;
-              letter-spacing: 0.5px;
-            }
-            .company-contact {
-              font-size: 11px;
-              color: #666;
-              margin-top: 4px;
-              line-height: 1.5;
-            }
+            .header { display: flex; justify-content: space-between; margin-bottom: 40px; }
+            .company-name { font-size: 22px; font-weight: bold; color: #2563EB; }
+            .contact-line { font-size: 11px; color: #6b7280; margin-top: 4px; }
             .invoice-meta { text-align: right; }
-            .invoice-meta h2 { margin: 0 0 8px 0; font-size: 20px; color: #2563EB; }
-            .invoice-meta p  { margin: 2px 0; font-size: 12px; color: #555; }
-            .recipient-box   { margin-bottom: 40px; }
-            .recipient-box .label {
-              font-size: 10px;
-              text-transform: uppercase;
-              letter-spacing: 1px;
-              color: #888;
-              margin-bottom: 4px;
-            }
-            .recipient-box .name { font-size: 15px; font-weight: 600; }
+            .invoice-meta .label { font-size: 11px; color: #6b7280; }
+            .invoice-meta .value { font-size: 13px; font-weight: bold; }
+            .recipient { margin-bottom: 32px; }
+            .recipient .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+            .recipient .name  { font-size: 15px; font-weight: bold; margin-top: 4px; }
             table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-            thead tr { background: #2563EB; color: #ffffff; }
-            thead th {
-              padding: 10px 12px;
-              text-align: left;
-              font-weight: 600;
-              font-size: 12px;
-            }
-            thead th.right { text-align: right; }
-            tbody tr:nth-child(even) { background: #f3f4f6; }
-            tbody td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
-            tbody td.right { text-align: right; }
-            .totals { width: 300px; margin-left: auto; margin-bottom: 40px; }
-            .totals-row {
-              display: flex;
-              justify-content: space-between;
-              padding: 5px 0;
-              font-size: 13px;
-              border-bottom: 1px solid #e5e7eb;
-            }
-            .totals-row.grand {
-              font-weight: 700;
-              font-size: 16px;
-              border-bottom: 2px solid #2563EB;
-              padding: 8px 0;
-              color: #2563EB;
-            }
+            th { background: #2563EB; color: #fff; padding: 10px 12px; text-align: left; font-size: 12px; }
+            th.right, td.right { text-align: right; }
+            td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; font-size: 13px; }
+            .totals { width: 280px; margin-left: auto; margin-bottom: 24px; }
+            .totals-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid #e5e7eb; }
+            .totals-row.grand { font-weight: bold; font-size: 15px; color: #2563EB; border-bottom: 2px solid #2563EB; }
             .status-badge {
-              display: inline-block;
-              padding: 6px 18px;
-              border-radius: 999px;
-              font-weight: 700;
-              font-size: 13px;
-              color: #ffffff;
-              background: $statusColor;
-              margin-bottom: 40px;
+              display: inline-block; padding: 4px 14px; border-radius: 999px;
+              font-size: 12px; font-weight: bold; letter-spacing: 0.04em;
+              background: ${statusColor}22; color: $statusColor;
             }
-            .footer {
-              padding-top: 24px;
-              border-top: 1px solid #e5e7eb;
-              font-size: 11px;
-              color: #888;
-              text-align: center;
-              line-height: 1.8;
-            }
+            .footer { margin-top: 48px; font-size: 11px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 12px; }
           </style>
         </head>
         <body>
           <div class="page">
 
             <div class="header">
-              <div class="company-block">
+              <div>
                 <div class="company-name">$companyName</div>
-                ${if (contactLine.isNotEmpty()) "<div class=\"company-contact\">$contactLine</div>" else ""}
+                ${if (contactLine.isNotEmpty()) """<div class="contact-line">$contactLine</div>""" else ""}
               </div>
               <div class="invoice-meta">
-                <h2>Rechnung</h2>
-                <p><strong>Nr.:</strong> $number</p>
-                <p><strong>Datum:</strong> $date</p>
+                <div class="label">Rechnungsnummer</div>
+                <div class="value">$number</div>
+                <div class="label" style="margin-top:8px">Datum</div>
+                <div class="value">$date</div>
               </div>
             </div>
 
-            <div class="recipient-box">
+            <div class="recipient">
               <div class="label">Rechnungsempfänger</div>
               <div class="name">$customer</div>
             </div>
@@ -278,7 +216,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // Drucken
+    // Drucken über System-Druckdialog
     // ─────────────────────────────────────────────────────────────────────
 
     private fun printInvoice(number: String) {
@@ -295,65 +233,41 @@ class InvoicePreviewActivity : AppCompatActivity() {
     }
 
     // ─────────────────────────────────────────────────────────────────────
-    // WebView → PDF-Datei → Teilen via FileProvider
+    // WebView → PDF via PdfDocument → Teilen via FileProvider
     // ─────────────────────────────────────────────────────────────────────
 
     private fun exportPdfAndShare(number: String) {
         val file = File(cacheDir, "Rechnung_$number.pdf")
 
-        val printAttrs = PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-            .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
-            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-            .build()
+        try {
+            // A4 in typografischen Punkten (72 dpi): 595 × 842
+            val pageWidthPt  = 595
+            val pageHeightPt = 842
 
-        val printAdapter = webView.createPrintDocumentAdapter("Rechnung_$number")
+            val pdfDocument = PdfDocument()
+            val pageInfo    = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, 1).create()
+            val page        = pdfDocument.startPage(pageInfo)
 
-        printAdapter.onLayout(
-            null,
-            printAttrs,
-            null,
-            object : PrintDocumentAdapter.LayoutResultCallback() {
-                override fun onLayoutFinished(info: android.print.PrintDocumentInfo, changed: Boolean) {
-                    try {
-                        val pfd = ParcelFileDescriptor.open(
-                            file,
-                            ParcelFileDescriptor.MODE_READ_WRITE or
-                            ParcelFileDescriptor.MODE_CREATE     or
-                            ParcelFileDescriptor.MODE_TRUNCATE
-                        )
-                        printAdapter.onWrite(
-                            arrayOf(PageRange.ALL_PAGES),
-                            pfd,
-                            CancellationSignal(),
-                            object : PrintDocumentAdapter.WriteResultCallback() {
-                                override fun onWriteFinished(pages: Array<out PageRange>) {
-                                    pfd.close()
-                                    runOnUiThread { sharePdfFile(file, number) }
-                                }
-                                override fun onWriteFailed(error: CharSequence?) {
-                                    pfd.close()
-                                    runOnUiThread {
-                                        Toast.makeText(
-                                            this@InvoicePreviewActivity,
-                                            "PDF-Export fehlgeschlagen",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                }
-                            }
-                        )
-                    } catch (e: Exception) {
-                        Toast.makeText(
-                            this@InvoicePreviewActivity,
-                            "Fehler: ${e.message}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-            },
-            null
-        )
+            val canvas = page.canvas
+            // WebView-Inhalt skaliert auf A4-Breite zeichnen
+            if (webView.width > 0) {
+                val scale = pageWidthPt.toFloat() / webView.width
+                canvas.scale(scale, scale)
+            }
+            webView.draw(canvas)
+
+            pdfDocument.finishPage(page)
+            file.outputStream().use { pdfDocument.writeTo(it) }
+            pdfDocument.close()
+
+            sharePdfFile(file, number)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "PDF-Export fehlgeschlagen: ${e.message}",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     private fun sharePdfFile(file: File, number: String) {
