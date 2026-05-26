@@ -19,13 +19,11 @@ class InvoicesFragment : Fragment() {
 
     private var _binding: FragmentInvoicesBinding? = null
     private val binding get() = _binding!!
-
     private lateinit var viewModel: InvoicesViewModel
     private lateinit var adapter: InvoiceAdapter
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
+        inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentInvoicesBinding.inflate(inflater, container, false)
@@ -37,22 +35,15 @@ class InvoicesFragment : Fragment() {
         val repo = InvoiceRepository(db.invoiceDao())
         viewModel = InvoicesViewModel(repo)
 
-        adapter = InvoiceAdapter { invoice ->
-            viewModel.delete(invoice)
-            Toast.makeText(requireContext(), "Rechnung gelöscht", Toast.LENGTH_SHORT).show()
-        }
+        adapter = InvoiceAdapter { invoice -> viewModel.delete(invoice) }
 
         binding.recyclerInvoices.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerInvoices.adapter = adapter
 
-        binding.btnAddInvoice.setOnClickListener {
-            addInvoice()
-        }
+        binding.btnAddInvoice.setOnClickListener { addInvoice() }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.invoices.collectLatest {
-                adapter.submitList(it)
-            }
+            viewModel.invoices.collectLatest { adapter.submitList(it) }
         }
     }
 
@@ -81,7 +72,7 @@ class InvoicesFragment : Fragment() {
 
         val gross = net * (1 + tax / 100.0)
 
-        val invoice = Invoice(
+        viewModel.add(Invoice(
             number = number,
             date = date,
             customer = customer,
@@ -89,9 +80,8 @@ class InvoicesFragment : Fragment() {
             taxRate = tax,
             grossAmount = gross,
             status = status
-        )
+        ))
 
-        viewModel.add(invoice)
         binding.inputNumber.text?.clear()
         binding.inputDate.text?.clear()
         binding.inputCustomer.text?.clear()
