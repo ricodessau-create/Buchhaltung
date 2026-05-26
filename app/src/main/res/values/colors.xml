@@ -3,4 +3,6 @@
     <color name="md_theme_primaryContainer">#DBEAFE</color>
     <color name="md_theme_background">#F3F4F6</color>
     <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="income_green">#16A34A</color>
+    <color name="expense_red">#DC2626</color>
 </resources>
