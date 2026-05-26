@@ -23,36 +23,34 @@ class InvoiceAdapter(
         RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: Invoice) {
-            binding.textTitle.text = "Nr. ${item.number} – ${item.customer}"
+            binding.textTitle.text    = "Nr. ${item.number} – ${item.customer}"
             binding.textSubtitle.text = item.date
-            binding.textAmount.text = "${"%.2f".format(item.grossAmount)} €"
-            binding.textStatus.text = item.status.replaceFirstChar { it.uppercase() }
+            binding.textAmount.text   = "${"%.2f".format(item.grossAmount)} €"
+            binding.textStatus.text   = item.status.replaceFirstChar { it.uppercase() }
 
             val statusColor = when (item.status.lowercase()) {
-                "bezahlt", "paid" -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.income_green)
+                "bezahlt", "paid"        -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.income_green)
                 "storniert", "cancelled" -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.expense_red)
-                else -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.md_theme_primary)
+                else                     -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.md_theme_primary)
             }
             binding.textStatus.setTextColor(statusColor)
 
+            // Normaler Klick → Rechnungsvorschau öffnen
             binding.root.setOnClickListener {
-                val text = buildString {
-                    appendLine("Rechnung ${item.number}")
-                    appendLine("Datum: ${item.date}")
-                    appendLine("Kunde: ${item.customer}")
-                    appendLine("Netto: ${"%.2f".format(item.netAmount)} €")
-                    appendLine("MwSt (${item.taxRate}%): ${"%.2f".format(item.grossAmount - item.netAmount)} €")
-                    appendLine("Brutto: ${"%.2f".format(item.grossAmount)} €")
-                    appendLine("Status: ${item.status}")
+                val context = binding.root.context
+                val intent  = Intent(context, InvoicePreviewActivity::class.java).apply {
+                    putExtra("invoice_number",   item.number)
+                    putExtra("invoice_date",     item.date)
+                    putExtra("invoice_customer", item.customer)
+                    putExtra("invoice_net",      item.netAmount)
+                    putExtra("invoice_tax",      item.taxRate)
+                    putExtra("invoice_gross",    item.grossAmount)
+                    putExtra("invoice_status",   item.status)
                 }
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "Rechnung ${item.number}")
-                    putExtra(Intent.EXTRA_TEXT, text)
-                }
-                binding.root.context.startActivity(Intent.createChooser(intent, "Rechnung teilen"))
+                context.startActivity(intent)
             }
 
+            // Langer Klick → Löschen
             binding.root.setOnLongClickListener {
                 AlertDialog.Builder(binding.root.context)
                     .setTitle("Rechnung löschen?")
