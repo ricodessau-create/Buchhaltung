@@ -2,14 +2,18 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/dashboardFragment"
-        android:icon="@android:drawable/ic_menu_view"
+        android:icon="@drawable/ic_dashboard"
         android:title="Dashboard" />
     <item
         android:id="@+id/invoicesFragment"
-        android:icon="@android:drawable/ic_menu_agenda"
+        android:icon="@drawable/ic_invoice"
         android:title="Rechnungen" />
     <item
         android:id="@+id/transactionsFragment"
-        android:icon="@android:drawable/ic_menu_sort_by_size"
+        android:icon="@drawable/ic_transaction"
         android:title="Buchungen" />
+    <item
+        android:id="@+id/reportsFragment"
+        android:icon="@drawable/ic_reports"
+        android:title="Auswertungen" />
 </menu>
