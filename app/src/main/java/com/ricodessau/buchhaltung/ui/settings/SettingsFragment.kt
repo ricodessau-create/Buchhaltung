@@ -1,0 +1,56 @@
+package com.ricodessau.buchhaltung.ui.settings
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.fragment.app.Fragment
+import com.ricodessau.buchhaltung.data.CompanyPreferences
+import com.ricodessau.buchhaltung.databinding.FragmentSettingsBinding
+
+class SettingsFragment : Fragment() {
+
+    private var _binding: FragmentSettingsBinding? = null
+    private val binding get() = _binding!!
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentSettingsBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val prefs = CompanyPreferences(requireContext())
+
+        // Felder vorab befüllen
+        binding.inputCompanyName.setText(prefs.name)
+        binding.inputStreet.setText(prefs.street)
+        binding.inputCity.setText(prefs.city)
+        binding.inputPhone.setText(prefs.phone)
+        binding.inputCompanyEmail.setText(prefs.email)
+        binding.inputTaxId.setText(prefs.taxId)
+        binding.inputIban.setText(prefs.iban)
+        binding.inputBank.setText(prefs.bank)
+
+        binding.btnSaveSettings.setOnClickListener {
+            prefs.name   = binding.inputCompanyName.text.toString().trim()
+            prefs.street = binding.inputStreet.text.toString().trim()
+            prefs.city   = binding.inputCity.text.toString().trim()
+            prefs.phone  = binding.inputPhone.text.toString().trim()
+            prefs.email  = binding.inputCompanyEmail.text.toString().trim()
+            prefs.taxId  = binding.inputTaxId.text.toString().trim()
+            prefs.iban   = binding.inputIban.text.toString().trim()
+            prefs.bank   = binding.inputBank.text.toString().trim()
+
+            Toast.makeText(requireContext(), "Firmendaten gespeichert ✓", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}
