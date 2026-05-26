@@ -1,12 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+<navigation
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/nav_graph"
-    app:startDestination="@id/placeholder">
+    app:startDestination="@id/dashboardFragment">
 
     <fragment
-        android:id="@+id/placeholder"
-        android:name="androidx.fragment.app.Fragment"
-        android:label="Placeholder" />
+        android:id="@+id/dashboardFragment"
+        android:name="com.ricodessau.buchhaltung.ui.dashboard.DashboardFragment"
+        android:label="Dashboard" />
+
+    <fragment
+        android:id="@+id/invoicesFragment"
+        android:name="com.ricodessau.buchhaltung.ui.invoice.InvoicesFragment"
+        android:label="Rechnungen" />
+
+    <fragment
+        android:id="@+id/transactionsFragment"
+        android:name="com.ricodessau.buchhaltung.ui.transaction.TransactionsFragment"
+        android:label="Buchungen" />
+
+    <fragment
+        android:id="@+id/reportsFragment"
+        android:name="com.ricodessau.buchhaltung.ui.reports.ReportsFragment"
+        android:label="Auswertungen" />
 
 </navigation>
