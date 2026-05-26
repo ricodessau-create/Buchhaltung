@@ -12,6 +12,9 @@ interface InvoiceDao {
     @Insert
     suspend fun insert(invoice: Invoice)
 
+    @Update
+    suspend fun update(invoice: Invoice)
+
     @Delete
     suspend fun delete(invoice: Invoice)
 }
