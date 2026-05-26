@@ -11,13 +11,17 @@
         <activity
             android:name=".MainActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
         </activity>
+
+        <!-- Rechnungsvorschau: A4-Ansicht mit Zoom, Drucken & E-Mail -->
+        <activity
+            android:name=".ui.invoice.InvoicePreviewActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
 
     </application>
 
