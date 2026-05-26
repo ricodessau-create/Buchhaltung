@@ -2,13 +2,21 @@ package com.ricodessau.buchhaltung.ui.invoice
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
 import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
 import android.print.PrintManager
-import android.webkit.WebView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.ricodessau.buchhaltung.R
+import com.ricodessau.buchhaltung.data.CompanyPreferences
+import android.webkit.WebView
+import java.io.File
 
 class InvoicePreviewActivity : AppCompatActivity() {
 
@@ -18,7 +26,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_invoice_preview)
 
-        // Rechnungsdaten aus Intent lesen
+        // Rechnungsdaten aus Intent
         val number   = intent.getStringExtra("invoice_number")   ?: ""
         val date     = intent.getStringExtra("invoice_date")     ?: ""
         val customer = intent.getStringExtra("invoice_customer") ?: ""
@@ -27,7 +35,10 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val gross    = intent.getDoubleExtra("invoice_gross", 0.0)
         val status   = intent.getStringExtra("invoice_status")   ?: ""
 
-        // Toolbar / Zurück
+        // Firmendaten aus SharedPreferences
+        val company = CompanyPreferences(this)
+
+        // Toolbar
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbarPreview)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -36,14 +47,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
         // WebView konfigurieren
         webView = findViewById(R.id.webViewInvoice)
         webView.settings.apply {
-            builtInZoomControls  = true   // Pinch-to-Zoom aktiviert
-            displayZoomControls  = false  // +/- Tasten ausblenden
-            useWideViewPort      = true   // A4-Breite berücksichtigen
-            loadWithOverviewMode = true   // Beim Start komplett herausgezoomt
+            builtInZoomControls  = true
+            displayZoomControls  = false
+            useWideViewPort      = true
+            loadWithOverviewMode = true
         }
 
-        // HTML erzeugen und laden
-        val html = generateInvoiceHtml(number, date, customer, net, tax, gross, status)
+        val html = generateInvoiceHtml(number, date, customer, net, tax, gross, status, company)
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
 
         // Drucken
@@ -51,9 +61,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
             printInvoice(number)
         }
 
-        // E-Mail
+        // Als PDF versenden
         findViewById<MaterialButton>(R.id.btnEmail).setOnClickListener {
-            emailInvoice(number, date, customer, net, tax, gross, status)
+            exportPdfAndShare(number)
         }
     }
 
@@ -62,20 +72,39 @@ class InvoicePreviewActivity : AppCompatActivity() {
         return true
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // HTML-Rechnung im A4-Look erzeugen
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────
+    // HTML-Rechnung im A4-Look mit Firmendaten
+    // ─────────────────────────────────────────────────────────────────────
 
     private fun generateInvoiceHtml(
         number: String, date: String, customer: String,
-        net: Double, tax: Double, gross: Double, status: String
+        net: Double, tax: Double, gross: Double, status: String,
+        company: CompanyPreferences
     ): String {
-        val taxAmount = gross - net
+        val taxAmount   = gross - net
         val statusColor = when (status.lowercase()) {
-            "bezahlt", "paid"           -> "#16A34A"
-            "storniert", "cancelled"    -> "#DC2626"
-            else                        -> "#2563EB"  // offen = blau
+            "bezahlt", "paid"        -> "#16A34A"
+            "storniert", "cancelled" -> "#DC2626"
+            else                     -> "#2563EB"
         }
+
+        // Firmenname – Fallback falls noch nicht eingetragen
+        val companyName = company.name.ifEmpty { "Mein Unternehmen" }
+
+        // Kontaktzeile unter dem Firmennamen
+        val contactLine = listOf(company.street, company.city, company.phone, company.email)
+            .filter { it.isNotEmpty() }
+            .joinToString(" · ")
+
+        // Fußzeile mit Bankverbindung / Steuernummer
+        val footerParts = mutableListOf<String>()
+        if (company.iban.isNotEmpty()) {
+            val bankPart = if (company.bank.isNotEmpty()) "IBAN: ${company.iban} (${company.bank})"
+                           else "IBAN: ${company.iban}"
+            footerParts += bankPart
+        }
+        if (company.taxId.isNotEmpty()) footerParts += "St-Nr.: ${company.taxId}"
+        val footerLine = footerParts.joinToString("  ·  ")
 
         return """
         <!DOCTYPE html>
@@ -84,25 +113,22 @@ class InvoicePreviewActivity : AppCompatActivity() {
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <style>
-            /* A4: 210mm × 297mm – im WebView als Referenzbreite simuliert */
             body {
-              margin: 0;
-              padding: 0;
+              margin: 0; padding: 0;
               background: #e0e0e0;
               font-family: 'Helvetica Neue', Arial, sans-serif;
               font-size: 13px;
               color: #1a1a1a;
             }
             .page {
-              width: 794px;          /* ≈ A4 bei 96 dpi */
-              min-height: 1123px;    /* ≈ A4-Höhe */
+              width: 794px;
+              min-height: 1123px;
               background: #ffffff;
               margin: 24px auto;
               padding: 60px 64px;
               box-sizing: border-box;
               box-shadow: 0 4px 24px rgba(0,0,0,0.18);
             }
-            /* ── Kopfzeile ── */
             .header {
               display: flex;
               justify-content: space-between;
@@ -111,29 +137,23 @@ class InvoicePreviewActivity : AppCompatActivity() {
               border-bottom: 3px solid #2563EB;
               padding-bottom: 24px;
             }
+            .company-block { max-width: 55%; }
             .company-name {
-              font-size: 28px;
+              font-size: 26px;
               font-weight: 700;
               color: #2563EB;
-              letter-spacing: 1px;
+              letter-spacing: 0.5px;
             }
-            .invoice-meta {
-              text-align: right;
+            .company-contact {
+              font-size: 11px;
+              color: #666;
+              margin-top: 4px;
+              line-height: 1.5;
             }
-            .invoice-meta h2 {
-              margin: 0 0 8px 0;
-              font-size: 20px;
-              color: #2563EB;
-            }
-            .invoice-meta p {
-              margin: 2px 0;
-              font-size: 12px;
-              color: #555;
-            }
-            /* ── Empfänger ── */
-            .recipient-box {
-              margin-bottom: 40px;
-            }
+            .invoice-meta { text-align: right; }
+            .invoice-meta h2 { margin: 0 0 8px 0; font-size: 20px; color: #2563EB; }
+            .invoice-meta p  { margin: 2px 0; font-size: 12px; color: #555; }
+            .recipient-box   { margin-bottom: 40px; }
             .recipient-box .label {
               font-size: 10px;
               text-transform: uppercase;
@@ -141,20 +161,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
               color: #888;
               margin-bottom: 4px;
             }
-            .recipient-box .name {
-              font-size: 15px;
-              font-weight: 600;
-            }
-            /* ── Tabelle ── */
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              margin-bottom: 24px;
-            }
-            thead tr {
-              background: #2563EB;
-              color: #ffffff;
-            }
+            .recipient-box .name { font-size: 15px; font-weight: 600; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+            thead tr { background: #2563EB; color: #ffffff; }
             thead th {
               padding: 10px 12px;
               text-align: left;
@@ -163,17 +172,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
             }
             thead th.right { text-align: right; }
             tbody tr:nth-child(even) { background: #f3f4f6; }
-            tbody td {
-              padding: 10px 12px;
-              border-bottom: 1px solid #e5e7eb;
-            }
+            tbody td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
             tbody td.right { text-align: right; }
-            /* ── Summenblock ── */
-            .totals {
-              width: 300px;
-              margin-left: auto;
-              margin-bottom: 40px;
-            }
+            .totals { width: 300px; margin-left: auto; margin-bottom: 40px; }
             .totals-row {
               display: flex;
               justify-content: space-between;
@@ -188,7 +189,6 @@ class InvoicePreviewActivity : AppCompatActivity() {
               padding: 8px 0;
               color: #2563EB;
             }
-            /* ── Status-Badge ── */
             .status-badge {
               display: inline-block;
               padding: 6px 18px;
@@ -199,23 +199,24 @@ class InvoicePreviewActivity : AppCompatActivity() {
               background: $statusColor;
               margin-bottom: 40px;
             }
-            /* ── Fußzeile ── */
             .footer {
-              margin-top: auto;
               padding-top: 24px;
               border-top: 1px solid #e5e7eb;
               font-size: 11px;
               color: #888;
               text-align: center;
+              line-height: 1.8;
             }
           </style>
         </head>
         <body>
           <div class="page">
 
-            <!-- Kopfzeile -->
             <div class="header">
-              <div class="company-name">Buchhaltung</div>
+              <div class="company-block">
+                <div class="company-name">$companyName</div>
+                ${if (contactLine.isNotEmpty()) "<div class=\"company-contact\">$contactLine</div>" else ""}
+              </div>
               <div class="invoice-meta">
                 <h2>Rechnung</h2>
                 <p><strong>Nr.:</strong> $number</p>
@@ -223,13 +224,11 @@ class InvoicePreviewActivity : AppCompatActivity() {
               </div>
             </div>
 
-            <!-- Empfänger -->
             <div class="recipient-box">
               <div class="label">Rechnungsempfänger</div>
               <div class="name">$customer</div>
             </div>
 
-            <!-- Positionen -->
             <table>
               <thead>
                 <tr>
@@ -245,7 +244,6 @@ class InvoicePreviewActivity : AppCompatActivity() {
               </tbody>
             </table>
 
-            <!-- Summen -->
             <div class="totals">
               <div class="totals-row">
                 <span>Nettobetrag</span>
@@ -261,17 +259,16 @@ class InvoicePreviewActivity : AppCompatActivity() {
               </div>
             </div>
 
-            <!-- Status -->
             <div>
               <span class="status-badge">
                 ${status.replaceFirstChar { it.uppercase() }}
               </span>
             </div>
 
-            <!-- Fußzeile -->
             <div class="footer">
-              Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Betrag
+              Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Rechnungsbetrag
               innerhalb von 14 Tagen.
+              ${if (footerLine.isNotEmpty()) "<br>$footerLine" else ""}
             </div>
 
           </div>
@@ -280,9 +277,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
         """.trimIndent()
     }
 
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────
     // Drucken
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────
 
     private fun printInvoice(number: String) {
         val printManager = getSystemService(PRINT_SERVICE) as PrintManager
@@ -297,33 +294,80 @@ class InvoicePreviewActivity : AppCompatActivity() {
         )
     }
 
-    // ───────────────────────────────────────────────────────────────────────
-    // Per E-Mail versenden (plain text)
-    // ───────────────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────
+    // WebView → PDF-Datei → Teilen via FileProvider
+    // ─────────────────────────────────────────────────────────────────────
 
-    private fun emailInvoice(
-        number: String, date: String, customer: String,
-        net: Double, tax: Double, gross: Double, status: String
-    ) {
-        val taxAmount = gross - net
-        val body = buildString {
-            appendLine("Rechnung $number")
-            appendLine("=".repeat(30))
-            appendLine("Datum:    $date")
-            appendLine("Kunde:    $customer")
-            appendLine()
-            appendLine("Netto:    ${"%.2f".format(net)} €")
-            appendLine("MwSt (${"%.0f".format(tax)} %): ${"%.2f".format(taxAmount)} €")
-            appendLine("Brutto:   ${"%.2f".format(gross)} €")
-            appendLine()
-            appendLine("Status:   ${status.replaceFirstChar { it.uppercase() }}")
-        }
+    private fun exportPdfAndShare(number: String) {
+        val file = File(cacheDir, "Rechnung_$number.pdf")
 
-        val emailIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
+        val printAttrs = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
+
+        val printAdapter = webView.createPrintDocumentAdapter("Rechnung_$number")
+
+        printAdapter.onLayout(
+            null,
+            printAttrs,
+            null,
+            object : PrintDocumentAdapter.LayoutResultCallback() {
+                override fun onLayoutFinished(info: android.print.PrintDocumentInfo, changed: Boolean) {
+                    try {
+                        val pfd = ParcelFileDescriptor.open(
+                            file,
+                            ParcelFileDescriptor.MODE_READ_WRITE or
+                            ParcelFileDescriptor.MODE_CREATE     or
+                            ParcelFileDescriptor.MODE_TRUNCATE
+                        )
+                        printAdapter.onWrite(
+                            arrayOf(PageRange.ALL_PAGES),
+                            pfd,
+                            CancellationSignal(),
+                            object : PrintDocumentAdapter.WriteResultCallback() {
+                                override fun onWriteFinished(pages: Array<out PageRange>) {
+                                    pfd.close()
+                                    runOnUiThread { sharePdfFile(file, number) }
+                                }
+                                override fun onWriteFailed(error: CharSequence?) {
+                                    pfd.close()
+                                    runOnUiThread {
+                                        Toast.makeText(
+                                            this@InvoicePreviewActivity,
+                                            "PDF-Export fehlgeschlagen",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            this@InvoicePreviewActivity,
+                            "Fehler: ${e.message}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            },
+            null
+        )
+    }
+
+    private fun sharePdfFile(file: File, number: String) {
+        val uri = FileProvider.getUriForFile(
+            this,
+            "${packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
             putExtra(Intent.EXTRA_SUBJECT, "Rechnung $number")
-            putExtra(Intent.EXTRA_TEXT, body)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(emailIntent, "Rechnung versenden"))
+        startActivity(Intent.createChooser(intent, "Rechnung als PDF versenden"))
     }
 }
