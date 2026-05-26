@@ -1,12 +1,13 @@
 package com.ricodessau.buchhaltung.data.transaction
 
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransactionDao {
 
     @Query("SELECT * FROM transactions ORDER BY date DESC")
-    suspend fun getAll(): List<Transaction>
+    fun getAll(): Flow<List<Transaction>>
 
     @Insert
     suspend fun insert(transaction: Transaction)
@@ -15,8 +16,8 @@ interface TransactionDao {
     suspend fun delete(transaction: Transaction)
 
     @Query("SELECT SUM(amount) FROM transactions WHERE type = 'income'")
-    suspend fun totalIncome(): Double?
+    fun totalIncome(): Flow<Double?>
 
     @Query("SELECT SUM(amount) FROM transactions WHERE type = 'expense'")
-    suspend fun totalExpense(): Double?
+    fun totalExpense(): Flow<Double?>
 }
