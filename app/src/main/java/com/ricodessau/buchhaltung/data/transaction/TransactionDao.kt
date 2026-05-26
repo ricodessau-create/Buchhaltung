@@ -9,6 +9,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY date DESC")
     fun getAll(): Flow<List<Transaction>>
 
+    @Query("SELECT * FROM transactions WHERE date LIKE :yearMonth || '%' ORDER BY date DESC")
+    fun getByMonth(yearMonth: String): Flow<List<Transaction>>
+
     @Insert
     suspend fun insert(transaction: Transaction)
 
