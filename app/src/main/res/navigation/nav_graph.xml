@@ -25,4 +25,9 @@
         android:name="com.ricodessau.buchhaltung.ui.reports.ReportsFragment"
         android:label="Auswertungen" />
 
+    <fragment
+        android:id="@+id/settingsFragment"
+        android:name="com.ricodessau.buchhaltung.ui.settings.SettingsFragment"
+        android:label="Einstellungen" />
+
 </navigation>
