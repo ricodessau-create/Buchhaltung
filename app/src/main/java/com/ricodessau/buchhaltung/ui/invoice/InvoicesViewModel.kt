@@ -17,14 +17,14 @@ class InvoicesViewModel(private val repository: InvoiceRepository) : ViewModel()
     )
 
     fun add(invoice: Invoice) {
-        viewModelScope.launch {
-            repository.add(invoice)
-        }
+        viewModelScope.launch { repository.add(invoice) }
+    }
+
+    fun update(invoice: Invoice) {
+        viewModelScope.launch { repository.update(invoice) }
     }
 
     fun delete(invoice: Invoice) {
-        viewModelScope.launch {
-            repository.delete(invoice)
-        }
+        viewModelScope.launch { repository.delete(invoice) }
     }
 }
