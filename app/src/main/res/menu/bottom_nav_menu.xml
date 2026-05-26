@@ -16,4 +16,8 @@
         android:id="@+id/reportsFragment"
         android:icon="@drawable/ic_reports"
         android:title="Auswertungen" />
+    <item
+        android:id="@+id/settingsFragment"
+        android:icon="@drawable/ic_settings"
+        android:title="Einstellungen" />
 </menu>
