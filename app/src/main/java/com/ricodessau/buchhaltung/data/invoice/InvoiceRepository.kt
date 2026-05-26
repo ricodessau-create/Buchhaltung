@@ -1,10 +1,11 @@
 package com.ricodessau.buchhaltung.data.invoice
 
+import kotlinx.coroutines.flow.Flow
+
 class InvoiceRepository(private val dao: InvoiceDao) {
 
-    suspend fun getInvoices() = dao.getAll()
+    val invoices: Flow<List<Invoice>> = dao.getAll()
 
-    suspend fun addInvoice(invoice: Invoice) = dao.insert(invoice)
-
-    suspend fun deleteInvoice(invoice: Invoice) = dao.delete(invoice)
+    suspend fun add(invoice: Invoice) = dao.insert(invoice)
+    suspend fun delete(invoice: Invoice) = dao.delete(invoice)
 }
