@@ -6,6 +6,7 @@ class InvoiceRepository(private val dao: InvoiceDao) {
 
     val invoices: Flow<List<Invoice>> = dao.getAll()
 
-    suspend fun add(invoice: Invoice) = dao.insert(invoice)
+    suspend fun add(invoice: Invoice)    = dao.insert(invoice)
+    suspend fun update(invoice: Invoice) = dao.update(invoice)
     suspend fun delete(invoice: Invoice) = dao.delete(invoice)
 }
