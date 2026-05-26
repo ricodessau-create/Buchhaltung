@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -23,6 +25,8 @@ class InvoicesFragment : Fragment() {
     private lateinit var viewModel: InvoicesViewModel
     private lateinit var adapter: InvoiceAdapter
 
+    private val statusOptionen = listOf("Offen", "Bezahlt", "Storniert")
+
     /** Wird gesetzt, wenn der Nutzer eine Rechnung bearbeitet. */
     private var editingInvoice: Invoice? = null
 
@@ -38,6 +42,17 @@ class InvoicesFragment : Fragment() {
         val db   = AppDatabase.get(requireContext())
         val repo = InvoiceRepository(db.invoiceDao())
         viewModel = InvoicesViewModel(repo)
+
+        // Status-Dropdown befüllen
+        val statusAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            statusOptionen
+        )
+        (binding.inputStatus as AutoCompleteTextView).apply {
+            setAdapter(statusAdapter)
+            setText(statusOptionen[0], false) // Standardwert: "Offen"
+        }
 
         adapter = InvoiceAdapter(
             onEdit   = { invoice -> startEditing(invoice) },
@@ -66,7 +81,13 @@ class InvoicesFragment : Fragment() {
         binding.inputCustomer.setText(invoice.customer)
         binding.inputNet.setText("%.2f".format(invoice.netAmount))
         binding.inputTax.setText("%.0f".format(invoice.taxRate))
-        binding.inputStatus.setText(invoice.status)
+
+        // Dropdown auf gespeicherten Status setzen (case-insensitive)
+        val gespeicherterStatus = statusOptionen.firstOrNull {
+            it.equals(invoice.status, ignoreCase = true)
+        } ?: statusOptionen[0]
+        (binding.inputStatus as AutoCompleteTextView).setText(gespeicherterStatus, false)
+
         binding.btnAddInvoice.text       = "Aktualisieren"
         binding.btnCancelEdit.visibility = View.VISIBLE
     }
@@ -92,42 +113,39 @@ class InvoicesFragment : Fragment() {
         val customer = binding.inputCustomer.text.toString().trim()
         val netText  = binding.inputNet.text.toString().trim()
         val taxText  = binding.inputTax.text.toString().trim()
-        val status   = binding.inputStatus.text.toString().trim()
+        val status   = (binding.inputStatus as AutoCompleteTextView).text.toString().trim()
 
         if (number.isEmpty() || date.isEmpty() || customer.isEmpty() ||
-            netText.isEmpty() || taxText.isEmpty() || status.isEmpty()
+            netText.isEmpty() || taxText.isEmpty()
         ) {
-            Toast.makeText(requireContext(), "Bitte alle Felder ausfüllen", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Bitte alle Pflichtfelder ausfüllen", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val net = netText.toDoubleOrNull()
-        val tax = taxText.toDoubleOrNull()
+        val net = netText.replace(",", ".").toDoubleOrNull()
+        val tax = taxText.replace(",", ".").toDoubleOrNull()
+
         if (net == null || tax == null) {
-            Toast.makeText(requireContext(), "Netto/MwSt müssen Zahlen sein", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Ungültige Zahlenwerte", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val gross   = net * (1 + tax / 100.0)
-        val editing = editingInvoice
+        val gross = net * (1 + tax / 100.0)
 
-        if (editing != null) {
-            // Vorhandene Rechnung aktualisieren (ID beibehalten)
+        if (editingInvoice != null) {
             viewModel.update(
-                editing.copy(
-                    number      = number,
-                    date        = date,
-                    customer    = customer,
-                    netAmount   = net,
-                    taxRate     = tax,
+                editingInvoice!!.copy(
+                    number    = number,
+                    date      = date,
+                    customer  = customer,
+                    netAmount = net,
+                    taxRate   = tax,
                     grossAmount = gross,
-                    status      = status
+                    status    = status.lowercase()
                 )
             )
-            Toast.makeText(requireContext(), "Rechnung aktualisiert", Toast.LENGTH_SHORT).show()
             cancelEditing()
         } else {
-            // Neue Rechnung anlegen
             viewModel.add(
                 Invoice(
                     number      = number,
@@ -136,16 +154,12 @@ class InvoicesFragment : Fragment() {
                     netAmount   = net,
                     taxRate     = tax,
                     grossAmount = gross,
-                    status      = status
+                    status      = status.lowercase()
                 )
             )
             clearForm()
         }
     }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // Formular leeren
-    // ─────────────────────────────────────────────────────────────────────
 
     private fun clearForm() {
         binding.inputNumber.text?.clear()
@@ -153,7 +167,7 @@ class InvoicesFragment : Fragment() {
         binding.inputCustomer.text?.clear()
         binding.inputNet.text?.clear()
         binding.inputTax.setText("19")
-        binding.inputStatus.text?.clear()
+        (binding.inputStatus as AutoCompleteTextView).setText(statusOptionen[0], false)
     }
 
     override fun onDestroyView() {
