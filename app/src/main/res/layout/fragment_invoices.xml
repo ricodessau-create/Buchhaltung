@@ -114,9 +114,7 @@
                     android:id="@+id/inputStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="none"
-                    android:focusable="false"
-                    android:focusableInTouchMode="false" />
+                    android:inputType="none" />
 
             </com.google.android.material.textfield.TextInputLayout>
 
