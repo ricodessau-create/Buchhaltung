@@ -11,6 +11,7 @@ import com.ricodessau.buchhaltung.data.Invoice
 import com.ricodessau.buchhaltung.databinding.ItemInvoiceBinding
 
 class InvoiceAdapter(
+    private val onEdit:   (Invoice) -> Unit,
     private val onDelete: (Invoice) -> Unit
 ) : ListAdapter<Invoice, InvoiceAdapter.InvoiceViewHolder>(Diff) {
 
@@ -35,10 +36,10 @@ class InvoiceAdapter(
             }
             binding.textStatus.setTextColor(statusColor)
 
-            // Normaler Klick → Rechnungsvorschau öffnen
+            // Normaler Klick → Vorschau
             binding.root.setOnClickListener {
                 val context = binding.root.context
-                val intent  = Intent(context, InvoicePreviewActivity::class.java).apply {
+                val intent = Intent(context, InvoicePreviewActivity::class.java).apply {
                     putExtra("invoice_number",   item.number)
                     putExtra("invoice_date",     item.date)
                     putExtra("invoice_customer", item.customer)
@@ -50,13 +51,21 @@ class InvoiceAdapter(
                 context.startActivity(intent)
             }
 
-            // Langer Klick → Löschen
+            // Langer Klick → Bearbeiten oder Löschen
             binding.root.setOnLongClickListener {
                 AlertDialog.Builder(binding.root.context)
-                    .setTitle("Rechnung löschen?")
-                    .setMessage("Rechnung ${item.number} wirklich löschen?")
-                    .setPositiveButton("Löschen") { _, _ -> onDelete(item) }
-                    .setNegativeButton("Abbrechen", null)
+                    .setTitle("Rechnung ${item.number}")
+                    .setItems(arrayOf("✏️  Bearbeiten", "🗑️  Löschen")) { _, which ->
+                        when (which) {
+                            0 -> onEdit(item)
+                            1 -> AlertDialog.Builder(binding.root.context)
+                                    .setTitle("Rechnung löschen?")
+                                    .setMessage("Rechnung ${item.number} wirklich löschen?")
+                                    .setPositiveButton("Löschen") { _, _ -> onDelete(item) }
+                                    .setNegativeButton("Abbrechen", null)
+                                    .show()
+                        }
+                    }
                     .show()
                 true
             }
