@@ -101,16 +101,23 @@
 
             </LinearLayout>
 
+            <!-- Status-Dropdown (Exposed Dropdown Menu) -->
             <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layoutStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:hint="Status (offen / bezahlt / storniert)"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
-                <com.google.android.material.textfield.TextInputEditText
+                android:hint="Status"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
+
+                <AutoCompleteTextView
                     android:id="@+id/inputStatus"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:inputType="none"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false" />
+
             </com.google.android.material.textfield.TextInputLayout>
 
             <!-- Speichern-Button (Text wechselt im Edit-Modus) -->
