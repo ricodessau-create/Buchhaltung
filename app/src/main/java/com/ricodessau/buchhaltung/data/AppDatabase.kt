@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.ricodessau.buchhaltung.data.invoice.Invoice
+import com.ricodessau.buchhaltung.data.invoice.InvoiceDao
+import com.ricodessau.buchhaltung.data.transaction.Transaction
+import com.ricodessau.buchhaltung.data.transaction.TransactionDao
 
 @Database(
     entities = [Invoice::class, Transaction::class],
