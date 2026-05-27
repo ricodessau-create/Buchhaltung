@@ -5,6 +5,7 @@ import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.webkit.WebView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -12,7 +13,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.data.CompanyPreferences
-import android.webkit.WebView
+import org.json.JSONArray
 import java.io.File
 
 class InvoicePreviewActivity : AppCompatActivity() {
@@ -23,25 +24,22 @@ class InvoicePreviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_invoice_preview)
 
-        // Rechnungsdaten aus Intent
-        val number   = intent.getStringExtra("invoice_number")   ?: ""
-        val date     = intent.getStringExtra("invoice_date")     ?: ""
-        val customer = intent.getStringExtra("invoice_customer") ?: ""
-        val net      = intent.getDoubleExtra("invoice_net",   0.0)
-        val tax      = intent.getDoubleExtra("invoice_tax",  19.0)
-        val gross    = intent.getDoubleExtra("invoice_gross", 0.0)
-        val status   = intent.getStringExtra("invoice_status")   ?: ""
+        val number    = intent.getStringExtra("invoice_number")   ?: ""
+        val date      = intent.getStringExtra("invoice_date")     ?: ""
+        val customer  = intent.getStringExtra("invoice_customer") ?: ""
+        val net       = intent.getDoubleExtra("invoice_net",   0.0)
+        val tax       = intent.getDoubleExtra("invoice_tax",  19.0)
+        val gross     = intent.getDoubleExtra("invoice_gross", 0.0)
+        val status    = intent.getStringExtra("invoice_status")   ?: ""
+        val itemsJson = intent.getStringExtra("invoice_items")    ?: ""
 
-        // Firmendaten aus SharedPreferences
         val company = CompanyPreferences(this)
 
-        // Toolbar
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbarPreview)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = "Rechnung $number"
 
-        // WebView konfigurieren
         webView = findViewById(R.id.webViewInvoice)
         webView.settings.apply {
             builtInZoomControls  = true
@@ -50,15 +48,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
             loadWithOverviewMode = true
         }
 
-        val html = generateInvoiceHtml(number, date, customer, net, tax, gross, status, company)
+        val html = generateInvoiceHtml(number, date, customer, net, tax, gross, status, itemsJson, company)
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
 
-        // Drucken
         findViewById<MaterialButton>(R.id.btnPrint).setOnClickListener {
             printInvoice(number)
         }
 
-        // Als PDF versenden
         findViewById<MaterialButton>(R.id.btnEmail).setOnClickListener {
             exportPdfAndShare(number)
         }
@@ -69,13 +65,23 @@ class InvoicePreviewActivity : AppCompatActivity() {
         return true
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // HTML-Rechnung im A4-Look mit Firmendaten
-    // ─────────────────────────────────────────────────────────────────────
+    private fun deserializeItems(json: String): List<Pair<String, Double>> {
+        if (json.isBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(json)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                obj.getString("d") to obj.getDouble("a")
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
 
     private fun generateInvoiceHtml(
         number: String, date: String, customer: String,
         net: Double, tax: Double, gross: Double, status: String,
+        itemsJson: String,
         company: CompanyPreferences
     ): String {
         val taxAmount   = gross - net
@@ -99,6 +105,15 @@ class InvoicePreviewActivity : AppCompatActivity() {
         }
         if (company.taxId.isNotEmpty()) footerParts += "St-Nr.: ${company.taxId}"
         val footerLine = footerParts.joinToString("  ·  ")
+
+        val items = deserializeItems(itemsJson)
+        val tableRows = if (items.isNotEmpty()) {
+            items.joinToString("\n") { (desc, amt) ->
+                "<tr><td>${desc.ifEmpty { "–" }}</td><td class=\"right\">${"%.2f".format(amt)} €</td></tr>"
+            }
+        } else {
+            "<tr><td>Leistung gemäß Vereinbarung</td><td class=\"right\">${"%.2f".format(net)} €</td></tr>"
+        }
 
         return """
         <!DOCTYPE html>
@@ -148,7 +163,6 @@ class InvoicePreviewActivity : AppCompatActivity() {
         </head>
         <body>
           <div class="page">
-
             <div class="header">
               <div>
                 <div class="company-name">$companyName</div>
@@ -175,10 +189,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>Leistung gemäß Vereinbarung</td>
-                  <td class="right">${"%.2f".format(net)} €</td>
-                </tr>
+                $tableRows
               </tbody>
             </table>
 
@@ -208,16 +219,11 @@ class InvoicePreviewActivity : AppCompatActivity() {
               innerhalb von 14 Tagen.
               ${if (footerLine.isNotEmpty()) "<br>$footerLine" else ""}
             </div>
-
           </div>
         </body>
         </html>
         """.trimIndent()
     }
-
-    // ─────────────────────────────────────────────────────────────────────
-    // Drucken über System-Druckdialog
-    // ─────────────────────────────────────────────────────────────────────
 
     private fun printInvoice(number: String) {
         val printManager = getSystemService(PRINT_SERVICE) as PrintManager
@@ -232,24 +238,17 @@ class InvoicePreviewActivity : AppCompatActivity() {
         )
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // WebView → PDF via PdfDocument → Teilen via FileProvider
-    // ─────────────────────────────────────────────────────────────────────
-
     private fun exportPdfAndShare(number: String) {
         val file = File(cacheDir, "Rechnung_$number.pdf")
-
         try {
-            // A4 in typografischen Punkten (72 dpi): 595 × 842
             val pageWidthPt  = 595
             val pageHeightPt = 842
 
             val pdfDocument = PdfDocument()
             val pageInfo    = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, 1).create()
             val page        = pdfDocument.startPage(pageInfo)
+            val canvas      = page.canvas
 
-            val canvas = page.canvas
-            // WebView-Inhalt skaliert auf A4-Breite zeichnen
             if (webView.width > 0) {
                 val scale = pageWidthPt.toFloat() / webView.width
                 canvas.scale(scale, scale)
@@ -262,20 +261,12 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
             sharePdfFile(file, number)
         } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "PDF-Export fehlgeschlagen: ${e.message}",
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, "PDF-Export fehlgeschlagen: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun sharePdfFile(file: File, number: String) {
-        val uri = FileProvider.getUriForFile(
-            this,
-            "${packageName}.fileprovider",
-            file
-        )
+        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_SUBJECT, "Rechnung $number")
