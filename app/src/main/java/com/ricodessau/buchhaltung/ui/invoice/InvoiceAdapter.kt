@@ -36,7 +36,6 @@ class InvoiceAdapter(
             }
             binding.textStatus.setTextColor(statusColor)
 
-            // Normaler Klick → Vorschau
             binding.root.setOnClickListener {
                 val context = binding.root.context
                 val intent = Intent(context, InvoicePreviewActivity::class.java).apply {
@@ -47,11 +46,11 @@ class InvoiceAdapter(
                     putExtra("invoice_tax",      item.taxRate)
                     putExtra("invoice_gross",    item.grossAmount)
                     putExtra("invoice_status",   item.status)
+                    putExtra("invoice_items",    item.items)
                 }
                 context.startActivity(intent)
             }
 
-            // Langer Klick → Bearbeiten oder Löschen
             binding.root.setOnLongClickListener {
                 AlertDialog.Builder(binding.root.context)
                     .setTitle("Rechnung ${item.number}")
