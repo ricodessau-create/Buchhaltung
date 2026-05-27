@@ -7,7 +7,6 @@
     android:orientation="vertical"
     android:background="@color/md_theme_background">
 
-    <!-- Toolbar mit Zurück-Button -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarPreview"
         android:layout_width="match_parent"
@@ -16,7 +15,6 @@
         app:navigationIcon="@drawable/ic_arrow_back"
         app:titleTextColor="@color/md_theme_onPrimary" />
 
-    <!-- WebView zeigt Rechnung im A4-Format, Pinch-to-Zoom aktiviert -->
     <WebView
         android:id="@+id/webViewInvoice"
         android:layout_width="match_parent"
@@ -24,7 +22,6 @@
         android:layout_weight="1"
         android:background="#E0E0E0" />
 
-    <!-- Aktionsleiste: Drucken + E-Mail -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
