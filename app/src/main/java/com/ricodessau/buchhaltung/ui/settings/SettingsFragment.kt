@@ -25,7 +25,6 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val prefs = CompanyPreferences(requireContext())
 
-        // Felder vorab befüllen
         binding.inputCompanyName.setText(prefs.name)
         binding.inputStreet.setText(prefs.street)
         binding.inputCity.setText(prefs.city)
