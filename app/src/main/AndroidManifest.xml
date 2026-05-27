@@ -22,7 +22,6 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
-        <!-- FileProvider für PDF-Export -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
