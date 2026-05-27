@@ -12,5 +12,6 @@ data class Invoice(
     val netAmount: Double,
     val taxRate: Double,
     val grossAmount: Double,
-    val status: String
+    val status: String,
+    val items: String = ""
 )
