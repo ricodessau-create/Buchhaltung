@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
@@ -14,6 +16,7 @@ import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.Transaction
 import com.ricodessau.buchhaltung.data.TransactionRepository
 import com.ricodessau.buchhaltung.databinding.FragmentTransactionsBinding
+import com.ricodessau.buchhaltung.ui.reports.EuerExporter
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -23,6 +26,8 @@ class TransactionsFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var viewModel: TransactionsViewModel
     private lateinit var adapter: TransactionAdapter
+
+    private var currentType = "expense"
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -36,6 +41,15 @@ class TransactionsFragment : Fragment() {
         val db = AppDatabase.get(requireContext())
         val repo = TransactionRepository(db.transactionDao())
         viewModel = TransactionsViewModel(repo)
+
+        setupCategoryDropdown("expense")
+
+        binding.chipGroupType.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (checkedIds.isNotEmpty()) {
+                currentType = if (checkedIds[0] == R.id.chipIncome) "income" else "expense"
+                setupCategoryDropdown(currentType)
+            }
+        }
 
         adapter = TransactionAdapter { trx ->
             AlertDialog.Builder(requireContext())
@@ -59,9 +73,27 @@ class TransactionsFragment : Fragment() {
         }
     }
 
+    private fun setupCategoryDropdown(type: String) {
+        val kategorien = if (type == "income") {
+            EuerExporter.EINNAHMEN_KATEGORIEN
+        } else {
+            EuerExporter.AUSGABEN_KATEGORIEN
+        }
+        val catAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            kategorien
+        )
+        (binding.inputCategory as AutoCompleteTextView).apply {
+            setAdapter(catAdapter)
+            text?.clear()
+            setOnClickListener { showDropDown() }
+        }
+    }
+
     private fun addTransaction() {
         val date = binding.inputDate.text.toString().trim()
-        val category = binding.inputCategory.text.toString().trim()
+        val category = (binding.inputCategory as AutoCompleteTextView).text.toString().trim()
         val description = binding.inputDescription.text.toString().trim()
         val amountText = binding.inputAmount.text.toString().trim()
 
@@ -79,7 +111,7 @@ class TransactionsFragment : Fragment() {
             return
         }
 
-        val amount = amountText.toDoubleOrNull() ?: run {
+        val amount = amountText.replace(",", ".").toDoubleOrNull() ?: run {
             Toast.makeText(requireContext(), "Betrag muss eine Zahl sein", Toast.LENGTH_SHORT).show()
             return
         }
@@ -93,10 +125,12 @@ class TransactionsFragment : Fragment() {
         ))
 
         binding.inputDate.text?.clear()
-        binding.inputCategory.text?.clear()
+        (binding.inputCategory as AutoCompleteTextView).text?.clear()
         binding.inputDescription.text?.clear()
         binding.inputAmount.text?.clear()
         binding.chipGroupType.check(R.id.chipExpense)
+        currentType = "expense"
+        setupCategoryDropdown("expense")
     }
 
     override fun onDestroyView() {
