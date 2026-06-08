@@ -17,6 +17,10 @@
         android:icon="@drawable/ic_reports"
         android:title="Auswertungen" />
     <item
+        android:id="@+id/vatFragment"
+        android:icon="@drawable/ic_invoice"
+        android:title="USt-VA" />
+    <item
         android:id="@+id/settingsFragment"
         android:icon="@drawable/ic_settings"
         android:title="Einstellungen" />
