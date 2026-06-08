@@ -84,6 +84,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
         itemsJson: String,
         company: CompanyPreferences
     ): String {
+        val showMwst    = company.showMwst
         val taxAmount   = gross - net
         val statusColor = when (status.lowercase()) {
             "bezahlt", "paid"        -> "#16A34A"
@@ -92,10 +93,8 @@ class InvoicePreviewActivity : AppCompatActivity() {
         }
 
         val companyName = company.name.ifEmpty { "Mein Unternehmen" }
-
         val contactLine = listOf(company.street, company.city, company.phone, company.email)
-            .filter { it.isNotEmpty() }
-            .joinToString(" · ")
+            .filter { it.isNotEmpty() }.joinToString(" · ")
 
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
@@ -115,6 +114,28 @@ class InvoicePreviewActivity : AppCompatActivity() {
             "<tr><td>Leistung gemäß Vereinbarung</td><td class=\"right\">${"%.2f".format(net)} €</td></tr>"
         }
 
+        val mwstBlock = if (showMwst) """
+              <div class="totals-row">
+                <span>MwSt. (${"%.0f".format(tax)} %)</span>
+                <span>${"%.2f".format(taxAmount)} €</span>
+              </div>
+              <div class="totals-row grand">
+                <span>Gesamtbetrag (brutto)</span>
+                <span>${"%.2f".format(gross)} €</span>
+              </div>
+        """.trimIndent() else """
+              <div class="totals-row grand">
+                <span>Gesamtbetrag</span>
+                <span>${"%.2f".format(net)} €</span>
+              </div>
+        """.trimIndent()
+
+        val kleinunternehmerHinweis = if (!showMwst) """
+            <div style="margin-top:16px;font-size:11px;color:#6b7280;border:1px solid #e5e7eb;border-radius:6px;padding:10px;">
+              Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
+            </div>
+        """.trimIndent() else ""
+
         return """
         <!DOCTYPE html>
         <html>
@@ -122,43 +143,26 @@ class InvoicePreviewActivity : AppCompatActivity() {
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <style>
-            body {
-              margin: 0; padding: 0;
-              background: #e0e0e0;
-              font-family: 'Helvetica Neue', Arial, sans-serif;
-              font-size: 13px;
-              color: #1a1a1a;
-            }
-            .page {
-              width: 794px;
-              min-height: 1123px;
-              background: #ffffff;
-              margin: 24px auto;
-              padding: 60px 64px;
-              box-sizing: border-box;
-            }
-            .header { display: flex; justify-content: space-between; margin-bottom: 40px; }
-            .company-name { font-size: 22px; font-weight: bold; color: #2563EB; }
-            .contact-line { font-size: 11px; color: #6b7280; margin-top: 4px; }
-            .invoice-meta { text-align: right; }
-            .invoice-meta .label { font-size: 11px; color: #6b7280; }
-            .invoice-meta .value { font-size: 13px; font-weight: bold; }
-            .recipient { margin-bottom: 32px; }
-            .recipient .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
-            .recipient .name  { font-size: 15px; font-weight: bold; margin-top: 4px; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-            th { background: #2563EB; color: #fff; padding: 10px 12px; text-align: left; font-size: 12px; }
-            th.right, td.right { text-align: right; }
-            td { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; font-size: 13px; }
-            .totals { width: 280px; margin-left: auto; margin-bottom: 24px; }
-            .totals-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid #e5e7eb; }
-            .totals-row.grand { font-weight: bold; font-size: 15px; color: #2563EB; border-bottom: 2px solid #2563EB; }
-            .status-badge {
-              display: inline-block; padding: 4px 14px; border-radius: 999px;
-              font-size: 12px; font-weight: bold; letter-spacing: 0.04em;
-              background: ${statusColor}22; color: $statusColor;
-            }
-            .footer { margin-top: 48px; font-size: 11px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+            body { margin:0;padding:0;background:#e0e0e0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1a1a1a; }
+            .page { width:794px;min-height:1123px;background:#fff;margin:24px auto;padding:60px 64px;box-sizing:border-box; }
+            .header { display:flex;justify-content:space-between;margin-bottom:40px; }
+            .company-name { font-size:22px;font-weight:bold;color:#2563EB; }
+            .contact-line { font-size:11px;color:#6b7280;margin-top:4px; }
+            .invoice-meta { text-align:right; }
+            .invoice-meta .label { font-size:11px;color:#6b7280; }
+            .invoice-meta .value { font-size:13px;font-weight:bold; }
+            .recipient { margin-bottom:32px; }
+            .recipient .label { font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em; }
+            .recipient .name  { font-size:15px;font-weight:bold;margin-top:4px; }
+            table { width:100%;border-collapse:collapse;margin-bottom:24px; }
+            th { background:#2563EB;color:#fff;padding:10px 12px;text-align:left;font-size:12px; }
+            th.right,td.right { text-align:right; }
+            td { padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px; }
+            .totals { width:280px;margin-left:auto;margin-bottom:24px; }
+            .totals-row { display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid #e5e7eb; }
+            .totals-row.grand { font-weight:bold;font-size:15px;color:#2563EB;border-bottom:2px solid #2563EB; }
+            .status-badge { display:inline-block;padding:4px 14px;border-radius:999px;font-size:12px;font-weight:bold;letter-spacing:0.04em;background:${statusColor}22;color:$statusColor; }
+            .footer { margin-top:48px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:12px; }
           </style>
         </head>
         <body>
@@ -169,54 +173,28 @@ class InvoicePreviewActivity : AppCompatActivity() {
                 ${if (contactLine.isNotEmpty()) """<div class="contact-line">$contactLine</div>""" else ""}
               </div>
               <div class="invoice-meta">
-                <div class="label">Rechnungsnummer</div>
-                <div class="value">$number</div>
-                <div class="label" style="margin-top:8px">Datum</div>
-                <div class="value">$date</div>
+                <div class="label">Rechnungsnummer</div><div class="value">$number</div>
+                <div class="label" style="margin-top:8px">Datum</div><div class="value">$date</div>
               </div>
             </div>
-
             <div class="recipient">
               <div class="label">Rechnungsempfänger</div>
               <div class="name">$customer</div>
             </div>
-
             <table>
-              <thead>
-                <tr>
-                  <th>Beschreibung</th>
-                  <th class="right">Betrag (netto)</th>
-                </tr>
-              </thead>
-              <tbody>
-                $tableRows
-              </tbody>
+              <thead><tr><th>Beschreibung</th><th class="right">Betrag (netto)</th></tr></thead>
+              <tbody>$tableRows</tbody>
             </table>
-
             <div class="totals">
-              <div class="totals-row">
-                <span>Nettobetrag</span>
-                <span>${"%.2f".format(net)} €</span>
-              </div>
-              <div class="totals-row">
-                <span>MwSt. (${"%.0f".format(tax)} %)</span>
-                <span>${"%.2f".format(taxAmount)} €</span>
-              </div>
-              <div class="totals-row grand">
-                <span>Gesamtbetrag</span>
-                <span>${"%.2f".format(gross)} €</span>
-              </div>
+              <div class="totals-row"><span>Nettobetrag</span><span>${"%.2f".format(net)} €</span></div>
+              $mwstBlock
             </div>
-
-            <div>
-              <span class="status-badge">
-                ${status.replaceFirstChar { it.uppercase() }}
-              </span>
+            $kleinunternehmerHinweis
+            <div style="margin-top:16px">
+              <span class="status-badge">${status.replaceFirstChar { it.uppercase() }}</span>
             </div>
-
             <div class="footer">
-              Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Rechnungsbetrag
-              innerhalb von 14 Tagen.
+              Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen.
               ${if (footerLine.isNotEmpty()) "<br>$footerLine" else ""}
             </div>
           </div>
@@ -227,15 +205,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
     private fun printInvoice(number: String) {
         val printManager = getSystemService(PRINT_SERVICE) as PrintManager
-        val jobName      = "Rechnung_$number"
+        val jobName = "Rechnung_$number"
         val printAdapter = webView.createPrintDocumentAdapter(jobName)
-        printManager.print(
-            jobName,
-            printAdapter,
-            PrintAttributes.Builder()
-                .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                .build()
-        )
+        printManager.print(jobName, printAdapter, PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
     }
 
     private fun exportPdfAndShare(number: String) {
@@ -243,22 +215,18 @@ class InvoicePreviewActivity : AppCompatActivity() {
         try {
             val pageWidthPt  = 595
             val pageHeightPt = 842
-
             val pdfDocument = PdfDocument()
             val pageInfo    = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, 1).create()
             val page        = pdfDocument.startPage(pageInfo)
             val canvas      = page.canvas
-
             if (webView.width > 0) {
                 val scale = pageWidthPt.toFloat() / webView.width
                 canvas.scale(scale, scale)
             }
             webView.draw(canvas)
-
             pdfDocument.finishPage(page)
             file.outputStream().use { pdfDocument.writeTo(it) }
             pdfDocument.close()
-
             sharePdfFile(file, number)
         } catch (e: Exception) {
             Toast.makeText(this, "PDF-Export fehlgeschlagen: ${e.message}", Toast.LENGTH_SHORT).show()
