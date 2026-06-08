@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build Release Bundle
 
 on:
   push:
@@ -22,11 +22,29 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+      - name: Decode Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/novus-ledger.jks
 
-      - name: Upload Debug APK
+      - name: Build Release Bundle
+        run: ./gradlew bundleRelease
+        env:
+          KEYSTORE_PATH: ovus-ledger.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Sign Bundle
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: app/build/outputs/bundle/release
+          signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
+          alias: ${{ secrets.KEY_ALIAS }}
+          keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Upload Release Bundle
         uses: actions/upload-artifact@v4
         with:
-          name: NovusLedger-Debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: NovusLedger-Release
+          path: app/build/outputs/bundle/release/*.aab
