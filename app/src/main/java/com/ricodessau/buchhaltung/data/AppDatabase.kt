@@ -39,6 +39,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "buchhaltung.db"
                 )
                 .addMigrations(MIGRATION_1_2)
+                .fallbackToDestructiveMigration()
                 .build()
                 .also { INSTANCE = it }
             }
