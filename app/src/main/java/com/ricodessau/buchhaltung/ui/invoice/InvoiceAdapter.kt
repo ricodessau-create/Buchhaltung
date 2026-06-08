@@ -9,10 +9,13 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.ricodessau.buchhaltung.data.Invoice
 import com.ricodessau.buchhaltung.databinding.ItemInvoiceBinding
+import java.text.SimpleDateFormat
+import java.util.*
 
 class InvoiceAdapter(
-    private val onEdit:   (Invoice) -> Unit,
-    private val onDelete: (Invoice) -> Unit
+    private val onEdit:           (Invoice) -> Unit,
+    private val onDelete:         (Invoice) -> Unit,
+    private val onUpdateReminder: (Invoice, Int) -> Unit
 ) : ListAdapter<Invoice, InvoiceAdapter.InvoiceViewHolder>(Diff) {
 
     object Diff : DiffUtil.ItemCallback<Invoice>() {
@@ -27,42 +30,73 @@ class InvoiceAdapter(
             binding.textTitle.text    = "Nr. ${item.number} – ${item.customer}"
             binding.textSubtitle.text = item.date
             binding.textAmount.text   = "${"%.2f".format(item.grossAmount)} €"
-            binding.textStatus.text   = item.status.replaceFirstChar { it.uppercase() }
 
-            val statusColor = when (item.status.lowercase()) {
-                "bezahlt", "paid"        -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.income_green)
-                "storniert", "cancelled" -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.expense_red)
-                else                     -> binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.md_theme_primary)
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.GERMAN).format(Date())
+            val isOverdue = item.dueDate.isNotEmpty() &&
+                item.dueDate < today &&
+                item.status.lowercase() !in listOf("bezahlt", "paid", "storniert", "cancelled")
+
+            val displayStatus = when {
+                isOverdue               -> "Überfällig"
+                item.reminderLevel == 1 -> "1. Mahnung"
+                item.reminderLevel == 2 -> "2. Mahnung"
+                else                    -> item.status.replaceFirstChar { it.uppercase() }
+            }
+            binding.textStatus.text = displayStatus
+
+            val statusColor = when {
+                isOverdue || item.reminderLevel > 0 ->
+                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.expense_red)
+                item.status.lowercase() in listOf("bezahlt", "paid") ->
+                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.income_green)
+                item.status.lowercase() in listOf("storniert", "cancelled") ->
+                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.expense_red)
+                else ->
+                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.md_theme_primary)
             }
             binding.textStatus.setTextColor(statusColor)
 
             binding.root.setOnClickListener {
                 val context = binding.root.context
                 val intent = Intent(context, InvoicePreviewActivity::class.java).apply {
-                    putExtra("invoice_number",   item.number)
-                    putExtra("invoice_date",     item.date)
-                    putExtra("invoice_customer", item.customer)
-                    putExtra("invoice_net",      item.netAmount)
-                    putExtra("invoice_tax",      item.taxRate)
-                    putExtra("invoice_gross",    item.grossAmount)
-                    putExtra("invoice_status",   item.status)
-                    putExtra("invoice_items",    item.items)
+                    putExtra("invoice_number",           item.number)
+                    putExtra("invoice_date",             item.date)
+                    putExtra("invoice_due_date",         item.dueDate)
+                    putExtra("invoice_payment_date",     item.paymentDate)
+                    putExtra("invoice_customer",         item.customer)
+                    putExtra("invoice_customer_address", item.customerAddress)
+                    putExtra("invoice_customer_email",   item.customerEmail)
+                    putExtra("invoice_net",              item.netAmount)
+                    putExtra("invoice_tax",              item.taxRate)
+                    putExtra("invoice_gross",            item.grossAmount)
+                    putExtra("invoice_status",           item.status)
+                    putExtra("invoice_items",            item.items)
+                    putExtra("invoice_reminder_level",   item.reminderLevel)
                 }
                 context.startActivity(intent)
             }
 
             binding.root.setOnLongClickListener {
+                val isPaid = item.status.lowercase() in listOf("bezahlt", "paid", "storniert", "cancelled")
+                val actions = mutableListOf("✏️  Bearbeiten", "🗑️  Löschen")
+                if (!isPaid) {
+                    if (item.reminderLevel == 0) actions.add("📬  Als 1. Mahnung markieren")
+                    if (item.reminderLevel >= 1) actions.add("📬  Als 2. Mahnung markieren")
+                }
                 AlertDialog.Builder(binding.root.context)
                     .setTitle("Rechnung ${item.number}")
-                    .setItems(arrayOf("✏️  Bearbeiten", "🗑️  Löschen")) { _, which ->
-                        when (which) {
-                            0 -> onEdit(item)
-                            1 -> AlertDialog.Builder(binding.root.context)
+                    .setItems(actions.toTypedArray()) { _, which ->
+                        when (actions[which]) {
+                            "✏️  Bearbeiten"              -> onEdit(item)
+                            "🗑️  Löschen"                 ->
+                                AlertDialog.Builder(binding.root.context)
                                     .setTitle("Rechnung löschen?")
                                     .setMessage("Rechnung ${item.number} wirklich löschen?")
                                     .setPositiveButton("Löschen") { _, _ -> onDelete(item) }
                                     .setNegativeButton("Abbrechen", null)
                                     .show()
+                            "📬  Als 1. Mahnung markieren" -> onUpdateReminder(item, 1)
+                            "📬  Als 2. Mahnung markieren" -> onUpdateReminder(item, 2)
                         }
                     }
                     .show()
@@ -72,9 +106,7 @@ class InvoiceAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): InvoiceViewHolder {
-        val binding = ItemInvoiceBinding.inflate(
-            LayoutInflater.from(parent.context), parent, false
-        )
+        val binding = ItemInvoiceBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return InvoiceViewHolder(binding)
     }
 
