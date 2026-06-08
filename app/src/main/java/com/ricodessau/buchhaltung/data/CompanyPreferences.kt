@@ -37,4 +37,12 @@ class CompanyPreferences(context: Context) {
     var bank: String
         get() = prefs.getString("bank", "") ?: ""
         set(v) { prefs.edit().putString("bank", v).apply() }
+
+    var showMwst: Boolean
+        get() = prefs.getBoolean("showMwst", true)
+        set(v) { prefs.edit().putBoolean("showMwst", v).apply() }
+
+    var lastInvoiceNumber: Int
+        get() = prefs.getInt("lastInvoiceNumber", 0)
+        set(v) { prefs.edit().putInt("lastInvoiceNumber", v).apply() }
 }
