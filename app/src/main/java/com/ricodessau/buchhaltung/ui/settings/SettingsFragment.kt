@@ -34,6 +34,14 @@ class SettingsFragment : Fragment() {
         binding.inputIban.setText(prefs.iban)
         binding.inputBank.setText(prefs.bank)
 
+        binding.switchMwst.isChecked = prefs.showMwst
+        updateMwstStatusText(prefs.showMwst)
+
+        binding.switchMwst.setOnCheckedChangeListener { _, isChecked ->
+            prefs.showMwst = isChecked
+            updateMwstStatusText(isChecked)
+        }
+
         binding.btnSaveSettings.setOnClickListener {
             prefs.name   = binding.inputCompanyName.text.toString().trim()
             prefs.street = binding.inputStreet.text.toString().trim()
@@ -43,8 +51,15 @@ class SettingsFragment : Fragment() {
             prefs.taxId  = binding.inputTaxId.text.toString().trim()
             prefs.iban   = binding.inputIban.text.toString().trim()
             prefs.bank   = binding.inputBank.text.toString().trim()
-
             Toast.makeText(requireContext(), "Firmendaten gespeichert ✓", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateMwstStatusText(isChecked: Boolean) {
+        binding.textMwstStatus.text = if (isChecked) {
+            "Aktiv – MwSt wird auf Rechnungen ausgewiesen"
+        } else {
+            "Inaktiv – Kleinunternehmerregelung (§ 19 UStG)"
         }
     }
 
