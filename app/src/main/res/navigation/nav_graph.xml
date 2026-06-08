@@ -26,6 +26,11 @@
         android:label="Auswertungen" />
 
     <fragment
+        android:id="@+id/vatFragment"
+        android:name="com.ricodessau.buchhaltung.ui.vat.VatFragment"
+        android:label="USt-VA" />
+
+    <fragment
         android:id="@+id/settingsFragment"
         android:name="com.ricodessau.buchhaltung.ui.settings.SettingsFragment"
         android:label="Einstellungen" />
