@@ -15,8 +15,17 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE date LIKE :year || '%' ORDER BY date DESC")
     fun getByYear(year: String): Flow<List<Transaction>>
 
+    @Query("SELECT * FROM transactions WHERE isRecurring = 1")
+    fun getRecurring(): Flow<List<Transaction>>
+
+    @Query("SELECT * FROM transactions WHERE isTaxPrepayment = 1 AND date LIKE :year || '%'")
+    fun getTaxPrepayments(year: String): Flow<List<Transaction>>
+
     @Insert
     suspend fun insert(transaction: Transaction)
+
+    @Update
+    suspend fun update(transaction: Transaction)
 
     @Delete
     suspend fun delete(transaction: Transaction)
