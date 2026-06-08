@@ -16,9 +16,18 @@ class ReportsViewModel(private val dao: TransactionDao) : ViewModel() {
     private val _yearMonth = MutableStateFlow(formatYearMonth(calendar))
     val yearMonth: StateFlow<String> = _yearMonth.asStateFlow()
 
+    val year: StateFlow<String> = _yearMonth
+        .map { it.substring(0, 4) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, calendar.get(Calendar.YEAR).toString())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val transactions: StateFlow<List<Transaction>> = _yearMonth
         .flatMapLatest { ym -> dao.getByMonth(ym) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val yearTransactions: StateFlow<List<Transaction>> = year
+        .flatMapLatest { y -> dao.getByYear(y) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val income: StateFlow<Double> = transactions
