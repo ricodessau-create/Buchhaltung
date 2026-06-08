@@ -7,8 +7,13 @@ import androidx.room.PrimaryKey
 data class Transaction(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val date: String,
-    val type: String,       // income | expense
+    val type: String,
     val category: String,
     val description: String?,
-    val amount: Double
+    val amount: Double,
+    val receiptNumber: String = "",
+    val invoiceId: Int = 0,
+    val isRecurring: Boolean = false,
+    val recurringDay: Int = 0,
+    val isTaxPrepayment: Boolean = false
 )
