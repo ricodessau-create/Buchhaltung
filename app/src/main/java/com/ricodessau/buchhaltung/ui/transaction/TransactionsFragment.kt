@@ -1,5 +1,6 @@
 package com.ricodessau.buchhaltung.ui.transaction
 
+import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -7,11 +8,9 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.Transaction
 import com.ricodessau.buchhaltung.data.TransactionRepository
@@ -19,6 +18,7 @@ import com.ricodessau.buchhaltung.databinding.FragmentTransactionsBinding
 import com.ricodessau.buchhaltung.ui.reports.EuerExporter
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.util.*
 
 class TransactionsFragment : Fragment() {
 
@@ -26,8 +26,6 @@ class TransactionsFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var viewModel: TransactionsViewModel
     private lateinit var adapter: TransactionAdapter
-
-    private var currentType = "expense"
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -38,99 +36,101 @@ class TransactionsFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val db = AppDatabase.get(requireContext())
+        val db   = AppDatabase.get(requireContext())
         val repo = TransactionRepository(db.transactionDao())
         viewModel = TransactionsViewModel(repo)
 
-        setupCategoryDropdown("expense")
-
-        binding.chipGroupType.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (checkedIds.isNotEmpty()) {
-                currentType = if (checkedIds[0] == R.id.chipIncome) "income" else "expense"
-                setupCategoryDropdown(currentType)
+        binding.inputDate.apply {
+            isFocusable = false
+            isClickable = true
+            setOnClickListener {
+                val cal = Calendar.getInstance()
+                DatePickerDialog(requireContext(), { _, y, m, d ->
+                    setText("%04d-%02d-%02d".format(y, m + 1, d))
+                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
             }
         }
 
-        adapter = TransactionAdapter { trx ->
-            AlertDialog.Builder(requireContext())
-                .setTitle("Buchung löschen?")
-                .setMessage("${trx.category} (${trx.date}) wirklich löschen?")
-                .setPositiveButton("Löschen") { _, _ ->
-                    viewModel.delete(trx)
-                    Toast.makeText(requireContext(), "Buchung gelöscht", Toast.LENGTH_SHORT).show()
-                }
-                .setNegativeButton("Abbrechen", null)
-                .show()
+        val typeAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            listOf("Einnahme", "Ausgabe")
+        )
+        (binding.inputType as AutoCompleteTextView).apply {
+            setAdapter(typeAdapter)
+            setText("Ausgabe", false)
+            setOnClickListener { showDropDown() }
+            setOnItemClickListener { _, _, _, _ -> updateCategoryDropdown() }
         }
 
+        updateCategoryDropdown()
+
+        adapter = TransactionAdapter { transaction -> viewModel.delete(transaction) }
         binding.recyclerTransactions.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerTransactions.adapter = adapter
+        binding.recyclerTransactions.adapter       = adapter
 
-        binding.btnAddTransaction.setOnClickListener { addTransaction() }
+        binding.btnAddTransaction.setOnClickListener { saveTransaction() }
+        binding.btnPrevMonth.setOnClickListener { viewModel.previousMonth() }
+        binding.btnNextMonth.setOnClickListener { viewModel.nextMonth() }
 
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.displayMonth.collectLatest { binding.textCurrentMonth.text = it }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.transactions.collectLatest { adapter.submitList(it) }
         }
     }
 
-    private fun setupCategoryDropdown(type: String) {
-        val kategorien = if (type == "income") {
-            EuerExporter.EINNAHMEN_KATEGORIEN
-        } else {
-            EuerExporter.AUSGABEN_KATEGORIEN
-        }
-        val catAdapter = ArrayAdapter(
-            requireContext(),
-            android.R.layout.simple_dropdown_item_1line,
-            kategorien
-        )
+    private fun updateCategoryDropdown() {
+        val typeText = (binding.inputType as AutoCompleteTextView).text.toString()
+        val cats = if (typeText == "Einnahme") EuerExporter.EINNAHMEN_KATEGORIEN
+                   else EuerExporter.AUSGABEN_KATEGORIEN
+        val catAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, cats)
         (binding.inputCategory as AutoCompleteTextView).apply {
             setAdapter(catAdapter)
-            text?.clear()
-            setOnClickListener { showDropDown() }
+            setText(cats.first(), false)
         }
     }
 
-    private fun addTransaction() {
-        val date = binding.inputDate.text.toString().trim()
-        val category = (binding.inputCategory as AutoCompleteTextView).text.toString().trim()
-        val description = binding.inputDescription.text.toString().trim()
-        val amountText = binding.inputAmount.text.toString().trim()
+    private fun saveTransaction() {
+        val date            = binding.inputDate.text.toString().trim()
+        val typeText        = (binding.inputType as AutoCompleteTextView).text.toString()
+        val type            = if (typeText == "Einnahme") "income" else "expense"
+        val category        = (binding.inputCategory as AutoCompleteTextView).text.toString().trim()
+        val desc            = binding.inputDescription.text.toString().trim()
+        val amtText         = binding.inputAmount.text.toString().replace(",", ".").trim()
+        val receipt         = binding.inputReceiptNumber.text.toString().trim()
+        val isRecurring     = binding.checkboxRecurring.isChecked
+        val recurringDay    = date.substringAfterLast("-").toIntOrNull() ?: 1
+        val isTaxPrepayment = binding.checkboxTaxPrepayment.isChecked
 
-        val type = when (binding.chipGroupType.checkedChipId) {
-            R.id.chipIncome -> "income"
-            R.id.chipExpense -> "expense"
-            else -> {
-                Toast.makeText(requireContext(), "Bitte Typ wählen", Toast.LENGTH_SHORT).show()
-                return
-            }
-        }
-
-        if (date.isEmpty() || category.isEmpty() || amountText.isEmpty()) {
-            Toast.makeText(requireContext(), "Bitte Pflichtfelder ausfüllen", Toast.LENGTH_SHORT).show()
+        if (date.isEmpty() || category.isEmpty() || amtText.isEmpty()) {
+            Toast.makeText(requireContext(), "Bitte alle Pflichtfelder ausfüllen", Toast.LENGTH_SHORT).show()
             return
         }
-
-        val amount = amountText.replace(",", ".").toDoubleOrNull() ?: run {
-            Toast.makeText(requireContext(), "Betrag muss eine Zahl sein", Toast.LENGTH_SHORT).show()
+        val amount = amtText.toDoubleOrNull() ?: run {
+            Toast.makeText(requireContext(), "Ungültiger Betrag", Toast.LENGTH_SHORT).show()
             return
         }
 
         viewModel.add(Transaction(
-            date = date,
-            type = type,
-            category = category,
-            description = if (description.isEmpty()) null else description,
-            amount = amount
+            date            = date,
+            type            = type,
+            category        = category,
+            description     = desc.ifEmpty { null },
+            amount          = amount,
+            receiptNumber   = receipt,
+            isRecurring     = isRecurring,
+            recurringDay    = if (isRecurring) recurringDay else 0,
+            isTaxPrepayment = isTaxPrepayment
         ))
 
         binding.inputDate.text?.clear()
-        (binding.inputCategory as AutoCompleteTextView).text?.clear()
         binding.inputDescription.text?.clear()
         binding.inputAmount.text?.clear()
-        binding.chipGroupType.check(R.id.chipExpense)
-        currentType = "expense"
-        setupCategoryDropdown("expense")
+        binding.inputReceiptNumber.text?.clear()
+        binding.checkboxRecurring.isChecked = false
+        binding.checkboxTaxPrepayment.isChecked = false
     }
 
     override fun onDestroyView() {
