@@ -18,6 +18,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ricodessau.buchhaltung.data.AppDatabase
+import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.Invoice
 import com.ricodessau.buchhaltung.data.InvoiceRepository
 import com.ricodessau.buchhaltung.databinding.FragmentInvoicesBinding
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.*
 
 class InvoicesFragment : Fragment() {
 
@@ -33,9 +36,9 @@ class InvoicesFragment : Fragment() {
 
     private lateinit var viewModel: InvoicesViewModel
     private lateinit var adapter: InvoiceAdapter
+    private lateinit var prefs: CompanyPreferences
 
     private val statusOptionen = listOf("Offen", "Bezahlt", "Storniert")
-
     private var editingInvoice: Invoice? = null
 
     override fun onCreateView(
@@ -50,6 +53,9 @@ class InvoicesFragment : Fragment() {
         val db   = AppDatabase.get(requireContext())
         val repo = InvoiceRepository(db.invoiceDao())
         viewModel = InvoicesViewModel(repo)
+        prefs = CompanyPreferences(requireContext())
+
+        applyMwstVisibility()
 
         val statusAdapter = ArrayAdapter(
             requireContext(),
@@ -74,11 +80,30 @@ class InvoicesFragment : Fragment() {
         binding.btnAddInvoice.setOnClickListener { saveInvoice() }
         binding.btnCancelEdit.setOnClickListener { cancelEditing() }
 
+        autoFillInvoiceNumber()
         addItemRow()
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.invoices.collectLatest { adapter.submitList(it) }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyMwstVisibility()
+    }
+
+    private fun applyMwstVisibility() {
+        val show = prefs.showMwst
+        binding.layoutTax.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) binding.inputTax.setText("0")
+    }
+
+    private fun autoFillInvoiceNumber() {
+        if (editingInvoice != null) return
+        val year  = SimpleDateFormat("yyyy", Locale.GERMAN).format(Date())
+        val next  = prefs.lastInvoiceNumber + 1
+        binding.inputNumber.setText("$year-${next.toString().padStart(3, '0')}")
     }
 
     private fun addItemRow(description: String = "", amount: String = "") {
@@ -183,11 +208,8 @@ class InvoicesFragment : Fragment() {
 
         binding.containerItems.removeAllViews()
         val items = deserializeItems(invoice.items)
-        if (items.isEmpty()) {
-            addItemRow()
-        } else {
-            items.forEach { (desc, amt) -> addItemRow(desc, "%.2f".format(amt)) }
-        }
+        if (items.isEmpty()) addItemRow()
+        else items.forEach { (desc, amt) -> addItemRow(desc, "%.2f".format(amt)) }
 
         binding.btnAddInvoice.text       = "Aktualisieren"
         binding.btnCancelEdit.visibility = View.VISIBLE
@@ -208,7 +230,7 @@ class InvoicesFragment : Fragment() {
         val status   = (binding.inputStatus as AutoCompleteTextView).text.toString().trim()
         val items    = collectItems()
 
-        if (number.isEmpty() || date.isEmpty() || customer.isEmpty() || taxText.isEmpty()) {
+        if (number.isEmpty() || date.isEmpty() || customer.isEmpty()) {
             Toast.makeText(requireContext(), "Bitte alle Pflichtfelder ausfüllen", Toast.LENGTH_SHORT).show()
             return
         }
@@ -218,14 +240,15 @@ class InvoicesFragment : Fragment() {
             return
         }
 
-        val tax = taxText.replace(",", ".").toDoubleOrNull()
-        if (tax == null) {
-            Toast.makeText(requireContext(), "Ungültiger MwSt-Wert", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val tax = if (prefs.showMwst) {
+            taxText.replace(",", ".").toDoubleOrNull() ?: run {
+                Toast.makeText(requireContext(), "Ungültiger MwSt-Wert", Toast.LENGTH_SHORT).show()
+                return
+            }
+        } else 0.0
 
         val net      = items.sumOf { it.second }
-        val gross    = net * (1 + tax / 100.0)
+        val gross    = if (prefs.showMwst) net * (1 + tax / 100.0) else net
         val itemsJson = serializeItems(items)
 
         if (editingInvoice != null) {
@@ -243,6 +266,7 @@ class InvoicesFragment : Fragment() {
             )
             cancelEditing()
         } else {
+            prefs.lastInvoiceNumber += 1
             viewModel.add(
                 Invoice(
                     number      = number,
@@ -260,13 +284,13 @@ class InvoicesFragment : Fragment() {
     }
 
     private fun clearForm() {
-        binding.inputNumber.text?.clear()
         binding.inputDate.text?.clear()
         binding.inputCustomer.text?.clear()
         binding.inputTax.setText("19")
         (binding.inputStatus as AutoCompleteTextView).setText(statusOptionen[0], false)
         binding.containerItems.removeAllViews()
         addItemRow()
+        autoFillInvoiceNumber()
     }
 
     private fun Int.dpToPx(): Int =
