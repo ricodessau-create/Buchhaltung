@@ -27,4 +27,8 @@ class InvoicesViewModel(private val repository: InvoiceRepository) : ViewModel()
     fun delete(invoice: Invoice) {
         viewModelScope.launch { repository.delete(invoice) }
     }
+
+    fun updateReminderLevel(invoice: Invoice, level: Int) {
+        viewModelScope.launch { repository.update(invoice.copy(reminderLevel = level)) }
+    }
 }
