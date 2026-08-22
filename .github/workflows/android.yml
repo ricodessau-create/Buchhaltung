@@ -1,4 +1,4 @@
-name: Build Release Bundle
+name: Build Release Bundle & APK
 
 on:
   push:
@@ -26,15 +26,18 @@ jobs:
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/novus-ledger.jks
 
-      - name: Build Release Bundle
-        run: ./gradlew bundleRelease
+      - name: Build Release APK & Bundle
+        run: ./gradlew assembleRelease bundleRelease
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Upload Release Bundle
+      - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: NovusLedger-Release
-          path: app/build/outputs/bundle/release/*.aab
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+            
