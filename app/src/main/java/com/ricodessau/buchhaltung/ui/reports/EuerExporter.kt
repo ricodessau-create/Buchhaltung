@@ -128,7 +128,7 @@ object EuerExporter {
             <div class="summary-row"><span>Summe Betriebsausgaben</span><span style="color:#DC2626">${"%.2f".format(totalAusgaben)} €</span></div>
             <div class="summary-row final"><span>$gewinnLabel</span><span>${"%.2f".format(gewinn)} €</span></div>
           </div>
-          <div class="footer">$companyName · EÜR $periodLabel${if (taxId.isNotEmpty()) " · St-Nr.: $taxId" else ""}</div>
+          <div class="footer">$companyName · EÜR ${periodLabel.escapeHtml()}${if (taxId.isNotEmpty()) " · St-Nr.: $taxId" else ""}</div>
           <div class="disclaimer">Diese Aufstellung wurde mit Novus Ledger erstellt und dient als Grundlage für die steuerliche Erklärung. Bitte prüfen Sie die Angaben.</div>
         </div></body></html>
         """.trimIndent()
