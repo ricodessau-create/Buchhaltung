@@ -1,12 +1,10 @@
 package com.ricodessau.buchhaltung.ui.invoice
 
 import android.content.Intent
+import android.graphics.pdf.PdfDocument
 import android.os.Bundle
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
+import android.view.View
 import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.webkit.WebView
 import android.widget.Toast
@@ -235,73 +233,60 @@ class InvoicePreviewActivity : AppCompatActivity() {
     }
 
     private fun exportPdfAndShare(number: String) {
-        val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val file = File(cacheDir, "Rechnung_$safeName.pdf")
-        val descriptor = try {
-            ParcelFileDescriptor.open(
-                file,
-                ParcelFileDescriptor.MODE_CREATE or
-                    ParcelFileDescriptor.MODE_TRUNCATE or
-                    ParcelFileDescriptor.MODE_READ_WRITE
-            )
-        } catch (error: Exception) {
-            Toast.makeText(this, "PDF-Datei konnte nicht erstellt werden.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        webView.post {
+            val viewWidth = webView.width
+            val contentHeight = (webView.contentHeight * webView.scale).toInt()
+            if (viewWidth <= 0 || contentHeight <= 0) {
+                Toast.makeText(this, "Rechnung wird noch geladen. Bitte erneut versuchen.", Toast.LENGTH_SHORT).show()
+                return@post
+            }
 
-        val printAdapter = webView.createPrintDocumentAdapter("Rechnung_$safeName")
-        val printAttributes = PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-            .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
-            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-            .build()
+            val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val file = File(cacheDir, "Rechnung_$safeName.pdf")
+            val originalLayoutParams = webView.layoutParams
+            val pdfDocument = PdfDocument()
 
-        printAdapter.onLayout(
-            null,
-            printAttributes,
-            CancellationSignal(),
-            object : PrintDocumentAdapter.LayoutResultCallback() {
-                override fun onLayoutFinished(info: android.print.PrintDocumentInfo, changed: Boolean) {
-                    printAdapter.onWrite(
-                        arrayOf(PageRange.ALL_PAGES),
-                        descriptor,
-                        CancellationSignal(),
-                        object : PrintDocumentAdapter.WriteResultCallback() {
-                            override fun onWriteFinished(pages: Array<PageRange>) {
-                                descriptor.close()
-                                sharePdfFile(file, number)
-                            }
+            try {
+                webView.layoutParams = originalLayoutParams.apply { height = contentHeight }
+                webView.measure(
+                    View.MeasureSpec.makeMeasureSpec(viewWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(contentHeight, View.MeasureSpec.EXACTLY)
+                )
+                webView.layout(0, 0, viewWidth, contentHeight)
 
-                            override fun onWriteFailed(error: CharSequence?) {
-                                descriptor.close()
-                                file.delete()
-                                Toast.makeText(
-                                    this@InvoicePreviewActivity,
-                                    "PDF-Export fehlgeschlagen: ${error ?: "Unbekannter Fehler"}",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
+                val pageWidth = 595
+                val pageHeight = 842
+                val scale = pageWidth.toFloat() / viewWidth.toFloat()
+                val sourcePageHeight = (pageHeight / scale).toInt().coerceAtLeast(1)
+                val pageCount = kotlin.math.ceil(contentHeight.toDouble() / sourcePageHeight).toInt().coerceAtLeast(1)
 
-                            override fun onWriteCancelled() {
-                                descriptor.close()
-                                file.delete()
-                            }
-                        }
+                for (pageIndex in 0 until pageCount) {
+                    val page = pdfDocument.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
                     )
+                    page.canvas.save()
+                    page.canvas.scale(scale, scale)
+                    page.canvas.translate(0f, -pageIndex * sourcePageHeight.toFloat())
+                    webView.draw(page.canvas)
+                    page.canvas.restore()
+                    pdfDocument.finishPage(page)
                 }
 
-                override fun onLayoutFailed(error: CharSequence?) {
-                    descriptor.close()
-                    file.delete()
-                    Toast.makeText(
-                        this@InvoicePreviewActivity,
-                        "PDF-Layout fehlgeschlagen: ${error ?: "Unbekannter Fehler"}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            },
-            Bundle()
-        )
+                file.outputStream().use { output -> pdfDocument.writeTo(output) }
+                sharePdfFile(file, number)
+            } catch (error: Exception) {
+                file.delete()
+                Toast.makeText(
+                    this,
+                    "PDF-Export fehlgeschlagen: ${error.message ?: "Unbekannter Fehler"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                pdfDocument.close()
+                webView.layoutParams = originalLayoutParams
+                webView.requestLayout()
+            }
+        }
     }
 
     private fun sharePdfFile(file: File, number: String) {
