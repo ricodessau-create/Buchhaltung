@@ -75,7 +75,7 @@ class VatFragment : Fragment() {
                     "Keine Vorsteuer-Buchungen in diesem Monat."
                 } else {
                     s.vorsteuerBuchungen.joinToString("\n") { t ->
-                        "• ${t.date} – ${t.description ?: "Vorsteuer"}: ${"%.2f".format(t.amount)} €"
+                        "• ${t.date} – ${t.description ?: "Vorsteuer"}: ${"%.2f".format(t.vatAmount)} €"
                     }
                 }
                 binding.textVorsteuerDetails.text = vorsteuerStr
@@ -105,7 +105,7 @@ class VatFragment : Fragment() {
             "<tr><td colspan=\"3\" style=\"color:#9ca3af;\">Keine Vorsteuer-Buchungen</td></tr>"
         } else {
             summary.vorsteuerBuchungen.joinToString("\n") { t ->
-                "<tr><td>${t.date}</td><td>${t.description ?: "Vorsteuer"}</td><td class=\"right\">${"%.2f".format(t.amount)} €</td></tr>"
+                "<tr><td>${t.date}</td><td>${t.description ?: "Vorsteuer"}</td><td class=\"right\">${"%.2f".format(t.vatAmount)} €</td></tr>"
             }
         }
 
