@@ -2,6 +2,7 @@ package com.ricodessau.buchhaltung.ui.transaction
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -38,7 +39,12 @@ class TransactionAdapter(
             binding.textAmount.setTextColor(color)
 
             binding.root.setOnLongClickListener {
-                onLongClick(item)
+                AlertDialog.Builder(binding.root.context)
+                    .setTitle("Buchung löschen?")
+                    .setMessage("Soll die Buchung vom ${item.date} über ${"%.2f".format(item.amount)} € wirklich gelöscht werden?")
+                    .setNegativeButton("Abbrechen", null)
+                    .setPositiveButton("Löschen") { _, _ -> onLongClick(item) }
+                    .show()
                 true
             }
         }
