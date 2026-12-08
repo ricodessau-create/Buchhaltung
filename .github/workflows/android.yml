@@ -40,11 +40,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Upload Release Artifacts
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: NovusLedger-Release
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
-            
+          name: NovusLedger-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovusLedger-AAB
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
