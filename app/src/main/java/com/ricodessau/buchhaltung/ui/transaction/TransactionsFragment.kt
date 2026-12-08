@@ -86,7 +86,11 @@ class TransactionsFragment : Fragment() {
             setText(categories.first(), false)
         }
         binding.inputVatAmount.isEnabled = !isIncome
-        if (isIncome) binding.inputVatAmount.setText("0")
+        binding.checkboxTaxPrepayment.isEnabled = !isIncome
+        if (isIncome) {
+            binding.inputVatAmount.setText("0")
+            binding.checkboxTaxPrepayment.isChecked = false
+        }
     }
 
     private fun saveTransaction() {
