@@ -104,7 +104,7 @@ object EuerExporter {
           <div class="header">
             <div>
               <div class="company-name">$companyName</div>
-              <div style="font-size:12px;color:#6b7280;margin-top:4px;">Einnahmen-Überschuss-Rechnung (§ 4 Abs. 3 EStG)</div>
+              <div style="font-size:12px;color:#6b7280;margin-top:4px;">Einnahmen- und Ausgabenübersicht</div>
               ${if (taxId.isNotEmpty()) """<div style="font-size:11px;color:#6b7280;">St-Nr.: $taxId</div>""" else ""}
             </div>
             <div style="text-align:right;font-size:12px;color:#6b7280;">
@@ -128,8 +128,8 @@ object EuerExporter {
             <div class="summary-row"><span>Summe Betriebsausgaben</span><span style="color:#DC2626">${"%.2f".format(totalAusgaben)} €</span></div>
             <div class="summary-row final"><span>$gewinnLabel</span><span>${"%.2f".format(gewinn)} €</span></div>
           </div>
-          <div class="footer">$companyName · EÜR ${periodLabel.escapeHtml()}${if (taxId.isNotEmpty()) " · St-Nr.: $taxId" else ""}</div>
-          <div class="disclaimer">Diese Aufstellung wurde mit Novus Ledger erstellt und dient als Grundlage für die steuerliche Erklärung. Bitte prüfen Sie die Angaben.</div>
+          <div class="footer">$companyName · Übersicht ${periodLabel.escapeHtml()}${if (taxId.isNotEmpty()) " · St-Nr.: $taxId" else ""}</div>
+          <div class="disclaimer">Diese vereinfachte Buchungsübersicht ist keine amtliche EÜR und keine Steuererklärung. Steuerliche Einordnung, Umsatzsteuer, Privatanteile und Belege müssen gesondert geprüft werden.</div>
         </div></body></html>
         """.trimIndent()
     }
