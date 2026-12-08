@@ -12,6 +12,7 @@ import androidx.core.content.FileProvider
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.ricodessau.buchhaltung.R
+import com.ricodessau.buchhaltung.ui.escapeHtml
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import org.json.JSONArray
 import java.io.File
@@ -109,16 +110,16 @@ class InvoicePreviewActivity : AppCompatActivity() {
             "storniert", "cancelled" -> "#DC2626"
             else                     -> "#2563EB"
         }
-        val companyName = company.name.ifEmpty { "Mein Unternehmen" }
+        val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
         val contactLine = listOf(company.street, company.city, company.phone, company.email)
-            .filter { it.isNotEmpty() }.joinToString(" · ")
+            .filter { it.isNotEmpty() }.joinToString(" · ").escapeHtml()
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
             footerParts += if (company.bank.isNotEmpty())
                 "IBAN: ${company.iban} (${company.bank})" else "IBAN: ${company.iban}"
         }
         if (company.taxId.isNotEmpty()) footerParts += "St-Nr.: ${company.taxId}"
-        val footerLine = footerParts.joinToString("  ·  ")
+        val footerLine = footerParts.joinToString("  ·  ").escapeHtml()
 
         val items = deserializeItems(itemsJson)
         val taxHeader   = if (showMwst) "<th class=\"right\">MwSt.</th>" else ""
@@ -128,7 +129,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             items.joinToString("\n") { item ->
                 val lineNet  = item.qty * item.unitPrice
                 val taxCell  = if (showMwst) "<td class=\"right\">${"%.0f".format(item.taxRate)} %</td>" else ""
-                "<tr><td>${item.description.ifEmpty { "–" }}</td>" +
+                "<tr><td>${(item.description.ifEmpty { "–" }).escapeHtml()}</td>" +
                 "<td class=\"right\">${"%.2f".format(item.qty)}</td>" +
                 "<td class=\"right\">${"%.2f".format(item.unitPrice)} €</td>" +
                 "$taxCell<td class=\"right\">${"%.2f".format(lineNet)} €</td></tr>"
@@ -157,12 +158,12 @@ class InvoicePreviewActivity : AppCompatActivity() {
             else -> ""
         }
 
-        val dueDateLine   = if (dueDate.isNotEmpty()) """<div class="label" style="margin-top:8px">Fällig am</div><div class="value">$dueDate</div>""" else ""
-        val paymentLine   = if (paymentDate.isNotEmpty()) """<div class="label" style="margin-top:8px;color:#16A34A">Bezahlt am</div><div class="value" style="color:#16A34A">$paymentDate</div>""" else ""
+        val dueDateLine   = if (dueDate.isNotEmpty()) """<div class="label" style="margin-top:8px">Fällig am</div><div class="value">${dueDate.escapeHtml()}</div>""" else ""
+        val paymentLine   = if (paymentDate.isNotEmpty()) """<div class="label" style="margin-top:8px;color:#16A34A">Bezahlt am</div><div class="value" style="color:#16A34A">${paymentDate.escapeHtml()}</div>""" else ""
         val customerBlock = buildString {
-            append("""<div class="name">$customer</div>""")
-            if (customerAddress.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;margin-top:2px;">$customerAddress</div>""")
-            if (customerEmail.isNotEmpty())   append("""<div style="font-size:12px;color:#6b7280;">$customerEmail</div>""")
+            append("""<div class="name">${customer.escapeHtml()}</div>""")
+            if (customerAddress.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;margin-top:2px;">${customerAddress.escapeHtml()}</div>""")
+            if (customerEmail.isNotEmpty())   append("""<div style="font-size:12px;color:#6b7280;">${customerEmail.escapeHtml()}</div>""")
         }
 
         return """
@@ -214,7 +215,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             $mwstBlock
           </div>
           $kleinunternehmerHinweis
-          <div style="margin-top:16px"><span class="status-badge">${status.replaceFirstChar { it.uppercase() }}</span></div>
+          <div style="margin-top:16px"><span class="status-badge">${status.replaceFirstChar { it.uppercase() }.escapeHtml()}</span></div>
           <div class="footer">
             Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen.
             ${if (footerLine.isNotEmpty()) "<br>$footerLine" else ""}
