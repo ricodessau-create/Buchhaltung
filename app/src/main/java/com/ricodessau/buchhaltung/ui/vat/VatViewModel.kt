@@ -49,8 +49,7 @@ class VatViewModel(
         // Do not mistake the full gross expense for deductible input VAT.
         // Only the separately recorded VAT amount is included.
         val inputVatEntries = trxList.filter {
-            it.type == "expense" && it.vatAmount > 0.0 &&
-                (it.category == "Vorsteuer (gezahlt)" || it.vatAmount > 0.0)
+            it.type == "expense" && it.vatAmount > 0.0
         }
         val inputVat = inputVatEntries.sumOf { it.vatAmount }
 
