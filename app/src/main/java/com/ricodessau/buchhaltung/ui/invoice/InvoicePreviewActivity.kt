@@ -244,6 +244,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
             val file = File(cacheDir, "Rechnung_$safeName.pdf")
             val originalLayoutParams = webView.layoutParams
+            val originalHeight = originalLayoutParams.height
             val pdfDocument = PdfDocument()
 
             try {
@@ -283,6 +284,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
                 ).show()
             } finally {
                 pdfDocument.close()
+                originalLayoutParams.height = originalHeight
                 webView.layoutParams = originalLayoutParams
                 webView.requestLayout()
             }
