@@ -106,7 +106,7 @@ class VatFragment : Fragment() {
             "<tr><td colspan=\"3\" style=\"color:#9ca3af;\">Keine Vorsteuer-Buchungen</td></tr>"
         } else {
             summary.vorsteuerBuchungen.joinToString("\n") { t ->
-                "<tr><td>${t.date}</td><td>${(t.description ?: "Vorsteuer").escapeHtml()}</td><td class=\"right\">${"%.2f".format(t.vatAmount)} €</td></tr>"
+                "<tr><td>${t.date.escapeHtml()}</td><td>${(t.description ?: "Vorsteuer").escapeHtml()}</td><td class=\"right\">${"%.2f".format(t.vatAmount)} €</td></tr>"
             }
         }
 
@@ -140,7 +140,7 @@ class VatFragment : Fragment() {
                 ${if (taxId.isNotEmpty()) """<div style="font-size:11px;color:#6b7280;">St-Nr.: $taxId</div>""" else ""}
               </div>
               <div style="text-align:right;font-size:12px;color:#6b7280;">
-                <div style="font-size:14px;font-weight:bold;">${summary.displayPeriod}</div>
+                <div style="font-size:14px;font-weight:bold;">${summary.displayPeriod.escapeHtml()}</div>
                 <div>Erstellt: $heute</div>
               </div>
             </div>
