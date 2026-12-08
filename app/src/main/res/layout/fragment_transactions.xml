@@ -22,14 +22,12 @@
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:layout_marginBottom="16dp">
-
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnPrevMonth"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="‹" />
-
                 <TextView
                     android:id="@+id/textCurrentMonth"
                     android:layout_width="0dp"
@@ -38,7 +36,6 @@
                     android:gravity="center"
                     android:textSize="16sp"
                     android:textStyle="bold" />
-
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnNextMonth"
                     style="@style/Widget.Material3.Button.OutlinedButton"
@@ -48,10 +45,10 @@
             </LinearLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Datum"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_marginBottom="8dp">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputDate"
@@ -62,10 +59,10 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Typ"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_marginBottom="8dp">
                 <AutoCompleteTextView
                     android:id="@+id/inputType"
@@ -75,10 +72,10 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Kategorie"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                 android:layout_marginBottom="8dp">
                 <AutoCompleteTextView
                     android:id="@+id/inputCategory"
@@ -88,10 +85,10 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Beschreibung (optional)"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_marginBottom="8dp">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputDescription"
@@ -100,10 +97,10 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Betrag (€)"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:hint="Betrag gesamt (€)"
                 android:layout_marginBottom="8dp">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputAmount"
@@ -113,10 +110,24 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Enthaltene Vorsteuer (€; optional)"
+                android:layout_marginBottom="8dp">
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/inputVatAmount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="numberDecimal"
+                    android:text="0" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Belegnummer (optional)"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_marginBottom="8dp">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputReceiptNumber"
@@ -130,7 +141,6 @@
                 android:layout_height="wrap_content"
                 android:text="Wiederkehrende Buchung (monatlich)"
                 android:layout_marginBottom="4dp" />
-
             <CheckBox
                 android:id="@+id/checkboxTaxPrepayment"
                 android:layout_width="match_parent"
@@ -143,7 +153,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Buchung hinzufügen" />
-
         </LinearLayout>
     </ScrollView>
 
@@ -153,5 +162,4 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:padding="8dp" />
-
 </LinearLayout>
