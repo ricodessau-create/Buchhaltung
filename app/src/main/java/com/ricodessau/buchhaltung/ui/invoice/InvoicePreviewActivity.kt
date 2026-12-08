@@ -116,7 +116,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
             footerParts += if (company.bank.isNotEmpty())
-                "IBAN: ${company.iban} (${company.bank})" else "IBAN: ${company.iban}"
+                "IBAN: ${company.iban.escapeHtml()} (${company.bank.escapeHtml()})" else "IBAN: ${company.iban.escapeHtml()}"
         }
         if (company.taxId.isNotEmpty()) footerParts += "St-Nr.: ${company.taxId}"
         val footerLine = footerParts.joinToString("  ·  ").escapeHtml()
@@ -199,8 +199,8 @@ class InvoicePreviewActivity : AppCompatActivity() {
               ${if (contactLine.isNotEmpty()) """<div class="contact-line">$contactLine</div>""" else ""}
             </div>
             <div class="invoice-meta">
-              <div class="label">Rechnungsnummer</div><div class="value">$number</div>
-              <div class="label" style="margin-top:8px">Datum</div><div class="value">$date</div>
+              <div class="label">Rechnungsnummer</div><div class="value">${number.escapeHtml()}</div>
+              <div class="label" style="margin-top:8px">Datum</div><div class="value">${date.escapeHtml()}</div>
               $dueDateLine
               $paymentLine
             </div>
