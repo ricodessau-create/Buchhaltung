@@ -1,9 +1,12 @@
 package com.ricodessau.buchhaltung.ui.invoice
 
 import android.content.Intent
-import android.graphics.pdf.PdfDocument
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
 import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.webkit.WebView
 import android.widget.Toast
@@ -232,19 +235,73 @@ class InvoicePreviewActivity : AppCompatActivity() {
     }
 
     private fun exportPdfAndShare(number: String) {
-        val file = File(cacheDir, "Rechnung_$number.pdf")
-        try {
-            val pdfDocument = PdfDocument()
-            val page = pdfDocument.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
-            if (webView.width > 0) page.canvas.scale(595f / webView.width, 595f / webView.width)
-            webView.draw(page.canvas)
-            pdfDocument.finishPage(page)
-            file.outputStream().use { pdfDocument.writeTo(it) }
-            pdfDocument.close()
-            sharePdfFile(file, number)
-        } catch (e: Exception) {
-            Toast.makeText(this, "PDF-Export fehlgeschlagen: ${e.message}", Toast.LENGTH_SHORT).show()
+        val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(cacheDir, "Rechnung_$safeName.pdf")
+        val descriptor = try {
+            ParcelFileDescriptor.open(
+                file,
+                ParcelFileDescriptor.MODE_CREATE or
+                    ParcelFileDescriptor.MODE_TRUNCATE or
+                    ParcelFileDescriptor.MODE_READ_WRITE
+            )
+        } catch (error: Exception) {
+            Toast.makeText(this, "PDF-Datei konnte nicht erstellt werden.", Toast.LENGTH_SHORT).show()
+            return
         }
+
+        val printAdapter = webView.createPrintDocumentAdapter("Rechnung_$safeName")
+        val printAttributes = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .setResolution(PrintAttributes.Resolution("pdf", "PDF", 300, 300))
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
+
+        printAdapter.onLayout(
+            null,
+            printAttributes,
+            CancellationSignal(),
+            object : PrintDocumentAdapter.LayoutResultCallback() {
+                override fun onLayoutFinished(info: android.print.PrintDocumentInfo, changed: Boolean) {
+                    printAdapter.onWrite(
+                        arrayOf(PageRange.ALL_PAGES),
+                        descriptor,
+                        CancellationSignal(),
+                        object : PrintDocumentAdapter.WriteResultCallback() {
+                            override fun onWriteFinished(pages: Array<PageRange>) {
+                                descriptor.close()
+                                sharePdfFile(file, number)
+                            }
+
+                            override fun onWriteFailed(error: CharSequence?) {
+                                descriptor.close()
+                                file.delete()
+                                Toast.makeText(
+                                    this@InvoicePreviewActivity,
+                                    "PDF-Export fehlgeschlagen: ${error ?: "Unbekannter Fehler"}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+
+                            override fun onWriteCancelled() {
+                                descriptor.close()
+                                file.delete()
+                            }
+                        }
+                    )
+                }
+
+                override fun onLayoutFailed(error: CharSequence?) {
+                    descriptor.close()
+                    file.delete()
+                    Toast.makeText(
+                        this@InvoicePreviewActivity,
+                        "PDF-Layout fehlgeschlagen: ${error ?: "Unbekannter Fehler"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            },
+            Bundle()
+        )
     }
 
     private fun sharePdfFile(file: File, number: String) {
