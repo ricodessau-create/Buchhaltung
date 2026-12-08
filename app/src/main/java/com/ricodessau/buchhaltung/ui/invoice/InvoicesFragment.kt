@@ -370,8 +370,21 @@ class InvoicesFragment : Fragment() {
             return
         }
 
-        val net    = items.sumOf { it.qty * it.unitPrice }
-        val gross  = if (prefs.showMwst) items.sumOf { it.qty * it.unitPrice * (1 + it.taxRate / 100.0) } else net
+        if (status.equals("Bezahlt", ignoreCase = true) && paymentDate.isBlank()) {
+            Toast.makeText(requireContext(), "Bitte das Zahlungsdatum für bezahlte Rechnungen angeben.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (items.any { !it.qty.isFinite() || it.qty <= 0.0 || !it.unitPrice.isFinite() || it.unitPrice < 0.0 || !it.taxRate.isFinite() || it.taxRate < 0.0 || it.taxRate > 100.0 }) {
+            Toast.makeText(requireContext(), "Bitte Menge, Preis und Steuersatz jeder Position prüfen.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val net = items.sumOf { it.qty * it.unitPrice }
+        val gross = if (prefs.showMwst) items.sumOf { it.qty * it.unitPrice * (1 + it.taxRate / 100.0) } else net
+        if (!net.isFinite() || !gross.isFinite() || gross <= 0.0) {
+            Toast.makeText(requireContext(), "Der Rechnungsbetrag muss größer 0 sein.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val avgTax = if (net > 0 && prefs.showMwst) ((gross - net) / net) * 100.0 else 0.0
         val itemsJson = serializeItems(items)
 
@@ -394,7 +407,7 @@ class InvoicesFragment : Fragment() {
             )
             cancelEditing()
         } else {
-            prefs.lastInvoiceNumber += 1
+            prefs.lastInvoiceNumber = maxOf(prefs.lastInvoiceNumber, number.substringAfterLast("-").toIntOrNull() ?: prefs.lastInvoiceNumber)
             viewModel.add(
                 Invoice(
                     number          = number,
