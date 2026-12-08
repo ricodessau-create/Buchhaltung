@@ -1,8 +1,11 @@
 <resources>
-    <color name="md_theme_primary">#2563EB</color>
+    <color name="md_theme_primary">#1D4ED8</color>
     <color name="md_theme_primaryContainer">#DBEAFE</color>
-    <color name="md_theme_background">#F3F4F6</color>
+    <color name="md_theme_secondary">#0F766E</color>
+    <color name="md_theme_background">#F7F9FC</color>
+    <color name="md_theme_surface">#FFFFFF</color>
     <color name="md_theme_onPrimary">#FFFFFF</color>
-    <color name="income_green">#16A34A</color>
-    <color name="expense_red">#DC2626</color>
+    <color name="md_theme_onSurface">#172B4D</color>
+    <color name="income_green">#15803D</color>
+    <color name="expense_red">#B91C1C</color>
 </resources>
