@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.CompanyPreferences
+import com.ricodessau.buchhaltung.ui.escapeHtml
 import com.ricodessau.buchhaltung.databinding.FragmentVatBinding
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -86,8 +87,8 @@ class VatFragment : Fragment() {
     }
 
     private fun buildVatHtml(summary: VatSummary, company: CompanyPreferences): String {
-        val companyName = company.name.ifEmpty { "Mein Unternehmen" }
-        val taxId = company.taxId
+        val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
+        val taxId = company.taxId.escapeHtml()
         val heute = SimpleDateFormat("dd.MM.yyyy", Locale.GERMAN).format(Date())
         val zahllastLabel = if (summary.zahllast >= 0) "Zahllast (an Finanzamt)" else "Erstattung (vom Finanzamt)"
         val zahllastColor = if (summary.zahllast >= 0) "#DC2626" else "#16A34A"
@@ -97,7 +98,7 @@ class VatFragment : Fragment() {
         } else {
             summary.invoices.joinToString("\n") { inv ->
                 val ust = inv.grossAmount - inv.netAmount
-                "<tr><td>${inv.number}</td><td>${inv.customer}</td><td class=\"right\">${"%.2f".format(ust)} €</td></tr>"
+                "<tr><td>${inv.number.escapeHtml()}</td><td>${inv.customer.escapeHtml()}</td><td class=\"right\">${"%.2f".format(ust)} €</td></tr>"
             }
         }
 
@@ -105,7 +106,7 @@ class VatFragment : Fragment() {
             "<tr><td colspan=\"3\" style=\"color:#9ca3af;\">Keine Vorsteuer-Buchungen</td></tr>"
         } else {
             summary.vorsteuerBuchungen.joinToString("\n") { t ->
-                "<tr><td>${t.date}</td><td>${t.description ?: "Vorsteuer"}</td><td class=\"right\">${"%.2f".format(t.vatAmount)} €</td></tr>"
+                "<tr><td>${t.date}</td><td>${(t.description ?: "Vorsteuer").escapeHtml()}</td><td class=\"right\">${"%.2f".format(t.vatAmount)} €</td></tr>"
             }
         }
 
