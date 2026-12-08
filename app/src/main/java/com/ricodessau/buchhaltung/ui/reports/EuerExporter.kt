@@ -2,6 +2,7 @@ package com.ricodessau.buchhaltung.ui.reports
 
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.transaction.Transaction
+import com.ricodessau.buchhaltung.ui.escapeHtml
 
 object EuerExporter {
 
@@ -48,8 +49,8 @@ object EuerExporter {
         periodLabel: String,
         company: CompanyPreferences
     ): String {
-        val companyName = company.name.ifEmpty { "Mein Unternehmen" }
-        val taxId = company.taxId
+        val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
+        val taxId = company.taxId.escapeHtml()
 
         val einnahmen = transactions.filter { it.type == "income" }
         val ausgaben  = transactions.filter { it.type == "expense" }
@@ -69,7 +70,7 @@ object EuerExporter {
 
         fun tabelleHtml(grouped: Map<String, Double>, total: Double, color: String): String {
             val rows = grouped.entries.joinToString("\n") { (cat, sum) ->
-                "<tr><td>$cat</td><td class=\"right\">${"%.2f".format(sum)} €</td></tr>"
+                "<tr><td>${cat.escapeHtml()}</td><td class=\"right\">${"%.2f".format(sum)} €</td></tr>"
             }
             return rows + "\n<tr class=\"total-row\"><td><strong>Gesamt</strong></td>" +
                 "<td class=\"right\" style=\"color:$color\"><strong>${"%.2f".format(total)} €</strong></td></tr>"
@@ -107,7 +108,7 @@ object EuerExporter {
               ${if (taxId.isNotEmpty()) """<div style="font-size:11px;color:#6b7280;">St-Nr.: $taxId</div>""" else ""}
             </div>
             <div style="text-align:right;font-size:12px;color:#6b7280;">
-              <div style="font-size:14px;font-weight:bold;">$periodLabel</div>
+              <div style="font-size:14px;font-weight:bold;">${periodLabel.escapeHtml()}</div>
               <div>Erstellt: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN).format(java.util.Date())}</div>
             </div>
           </div>
