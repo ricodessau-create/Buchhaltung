@@ -112,6 +112,13 @@ class InvoicesFragment : Fragment() {
         adapter = InvoiceAdapter(
             onEdit           = { invoice -> startEditing(invoice) },
             onDelete         = { invoice -> viewModel.delete(invoice) },
+            onMarkPaid       = { invoice, paymentDate ->
+                viewModel.update(invoice.copy(
+                    status = "bezahlt",
+                    paymentDate = paymentDate,
+                    reminderLevel = 0
+                ))
+            },
             onUpdateReminder = { invoice, level -> viewModel.updateReminderLevel(invoice, level) }
         )
 
