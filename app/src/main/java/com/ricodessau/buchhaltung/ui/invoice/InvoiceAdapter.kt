@@ -15,6 +15,7 @@ import java.util.*
 class InvoiceAdapter(
     private val onEdit:           (Invoice) -> Unit,
     private val onDelete:         (Invoice) -> Unit,
+    private val onMarkPaid:       (Invoice, String) -> Unit,
     private val onUpdateReminder: (Invoice, Int) -> Unit
 ) : ListAdapter<Invoice, InvoiceAdapter.InvoiceViewHolder>(Diff) {
 
@@ -77,9 +78,12 @@ class InvoiceAdapter(
             }
 
             binding.root.setOnLongClickListener {
-                val isPaid = item.status.lowercase() in listOf("bezahlt", "paid", "storniert", "cancelled")
+                val normalizedStatus = item.status.lowercase()
+                val isPaid = normalizedStatus in listOf("bezahlt", "paid")
+                val isCancelled = normalizedStatus in listOf("storniert", "cancelled")
                 val actions = mutableListOf("✏️  Bearbeiten", "🗑️  Löschen")
-                if (!isPaid) {
+                if (!isPaid && !isCancelled) {
+                    actions.add("💶  Als bezahlt markieren")
                     if (item.reminderLevel == 0) actions.add("📬  Als 1. Mahnung markieren")
                     if (item.reminderLevel >= 1) actions.add("📬  Als 2. Mahnung markieren")
                 }
@@ -93,6 +97,16 @@ class InvoiceAdapter(
                                     .setTitle("Rechnung löschen?")
                                     .setMessage("Rechnung ${item.number} wirklich löschen?")
                                     .setPositiveButton("Löschen") { _, _ -> onDelete(item) }
+                                    .setNegativeButton("Abbrechen", null)
+                                    .show()
+                            "💶  Als bezahlt markieren" ->
+                                AlertDialog.Builder(binding.root.context)
+                                    .setTitle("Rechnung als bezahlt markieren?")
+                                    .setMessage("Rechnung ${item.number} wird mit dem heutigen Datum als bezahlt gespeichert.")
+                                    .setPositiveButton("Als bezahlt markieren") { _, _ ->
+                                        val paymentDate = SimpleDateFormat("yyyy-MM-dd", Locale.GERMAN).format(Date())
+                                        onMarkPaid(item, paymentDate)
+                                    }
                                     .setNegativeButton("Abbrechen", null)
                                     .show()
                             "📬  Als 1. Mahnung markieren" -> onUpdateReminder(item, 1)
