@@ -36,9 +36,9 @@ data class XRechnungDocument(
 )
 
 /**
- * Builds XRechnung 3.0 UBL 2.1 syntax. The generated document must still pass
- * the current official KoSIT validator configuration before it is represented
- * to a user as a validated XRechnung.
+ * Creates the UBL 2.1 syntax for XRechnung 3.0.
+ * A generated file is not considered validated until it passes the official
+ * KoSIT validator with the current XRechnung validation configuration.
  */
 object XRechnungUblGenerator {
 
@@ -46,6 +46,13 @@ object XRechnungUblGenerator {
         "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
     private const val PROFILE_ID =
         "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
+
+    private data class TaxGroup(
+        val category: String,
+        val rate: BigDecimal,
+        val taxableAmount: BigDecimal,
+        val taxAmount: BigDecimal
+    )
 
     fun validate(document: XRechnungDocument): List<String> {
         val errors = mutableListOf<String>()
@@ -66,12 +73,6 @@ object XRechnungUblGenerator {
         }
         if (document.netAmount <= BigDecimal.ZERO) errors += "Nettobetrag muss größer 0 sein."
         if (document.grossAmount <= BigDecimal.ZERO) errors += "Gesamtbetrag muss größer 0 sein."
-        if (document.showVat && document.lines.any { it.taxRate > BigDecimal.ZERO } &&
-            document.seller.taxNumberOrVatId.isBlank()
-        ) {
-            // A tax identifier is important invoice content, but not every seller
-            // has a VAT ID. Do not fabricate one; leave legal assessment to the user.
-        }
 
         val computedNet = document.lines.fold(BigDecimal.ZERO) { sum, line ->
             sum + money(line.quantity.multiply(line.unitPrice))
@@ -82,11 +83,11 @@ object XRechnungUblGenerator {
         val computedGross = if (document.showVat) {
             document.lines.fold(BigDecimal.ZERO) { sum, line ->
                 val lineNet = money(line.quantity.multiply(line.unitPrice))
-                sum + lineNet + money(lineNet.multiply(line.taxRate).divide(BigDecimal("100"), 4, RoundingMode.HALF_UP))
+                sum + lineNet + money(
+                    lineNet.multiply(line.taxRate).divide(BigDecimal("100"), 4, RoundingMode.HALF_UP)
+                )
             }.setScale(2, RoundingMode.HALF_UP)
-        } else {
-            computedNet
-        }
+        } else computedNet
         if (computedGross.subtract(money(document.grossAmount)).abs() > BigDecimal("0.02")) {
             errors += "Steuer- oder Gesamtsumme stimmt nicht mit dem gespeicherten Rechnungsbetrag überein."
         }
@@ -98,20 +99,23 @@ object XRechnungUblGenerator {
         require(errors.isEmpty()) { errors.joinToString("\n") }
 
         val lineNets = document.lines.map { money(it.quantity.multiply(it.unitPrice)) }
-        val taxGroups = document.lines.indices.groupBy { index ->
-            category(document.lines[index].taxRate, document.showVat)
-        }.toSortedMap()
+        val taxGroups = document.lines.indices
+            .groupBy { index ->
+                val category = category(document.lines[index].taxRate, document.showVat)
+                val rate = if (category == "E") BigDecimal.ZERO else document.lines[index].taxRate
+                category to rate
+            }
+            .map { (key, indices) ->
+                val taxable = indices.fold(BigDecimal.ZERO) { sum, index -> sum + lineNets[index] }
+                    .setScale(2, RoundingMode.HALF_UP)
+                val tax = if (key.first == "S" || key.first == "Z") {
+                    money(taxable.multiply(key.second).divide(BigDecimal("100"), 4, RoundingMode.HALF_UP))
+                } else BigDecimal.ZERO.setScale(2)
+                TaxGroup(key.first, key.second, taxable, tax)
+            }
+            .sortedWith(compareBy<TaxGroup> { it.category }.thenBy { it.rate })
 
-        val taxSubtotals = taxGroups.map { (category, indices) ->
-            val taxable = indices.fold(BigDecimal.ZERO) { sum, index -> sum + lineNets[index] }
-                .setScale(2, RoundingMode.HALF_UP)
-            val rate = if (category == "E") BigDecimal.ZERO else document.lines[indices.first()].taxRate
-            val tax = if (category == "S" || category == "Z") {
-                money(taxable.multiply(rate).divide(BigDecimal("100"), 4, RoundingMode.HALF_UP))
-            } else BigDecimal.ZERO.setScale(2)
-            Triple(category, taxable, tax)
-        }
-        val totalTax = taxSubtotals.fold(BigDecimal.ZERO) { sum, item -> sum + item.third }
+        val totalTax = taxGroups.fold(BigDecimal.ZERO) { sum, group -> sum + group.taxAmount }
             .setScale(2, RoundingMode.HALF_UP)
         val net = lineNets.fold(BigDecimal.ZERO) { sum, amount -> sum + amount }
             .setScale(2, RoundingMode.HALF_UP)
@@ -132,12 +136,12 @@ object XRechnungUblGenerator {
             element("cbc:BuyerReference", document.buyerReference)
 
             append("<cac:AccountingSupplierParty><cac:Party>")
-            element("cbc:EndpointID", document.seller.email, """ schemeID="EM"""")
+            element("cbc:EndpointID", document.seller.email, " schemeID=\"EM\"")
             appendParty(document.seller, true)
             append("</cac:Party></cac:AccountingSupplierParty>")
 
             append("<cac:AccountingCustomerParty><cac:Party>")
-            element("cbc:EndpointID", document.buyer.email, """ schemeID="EM"""")
+            element("cbc:EndpointID", document.buyer.email, " schemeID=\"EM\"")
             appendParty(document.buyer, false)
             append("</cac:Party></cac:AccountingCustomerParty>")
 
@@ -149,21 +153,45 @@ object XRechnungUblGenerator {
                 append("</cac:PayeeFinancialAccount></cac:PaymentMeans>")
             }
 
-            append("<cac:TaxTotal>")
-            element("cbc:TaxAmount", amount(totalTax), """ currencyID="EUR"""")
-            taxSubtotals.forEach { (category, taxable, tax) ->
-                append("<cac:TaxSubtotal>")
-                element("cbc:TaxableAmount", amount(taxable), """ currencyID="EUR"""")
-                element("cbc:TaxAmount", amount(tax), """ currencyID="EUR"""")
-                append("<cac:TaxCategory>")
+            document.lines.forEachIndexed { index, line ->
+                val category = category(line.taxRate, document.showVat)
+                append("<cac:InvoiceLine>")
+                element("cbc:ID", (index + 1).toString())
+                element("cbc:InvoicedQuantity", decimal(line.quantity), " unitCode=\"C62\"")
+                element("cbc:LineExtensionAmount", amount(lineNets[index]), " currencyID=\"EUR\"")
+                append("<cac:Item>")
+                element("cbc:Name", line.description)
+                append("<cac:ClassifiedTaxCategory>")
                 element("cbc:ID", category)
-                val rate = if (category == "E") BigDecimal.ZERO else {
-                    val idx = taxGroups[category]!!.first()
-                    document.lines[idx].taxRate
-                }
-                element("cbc:Percent", decimal(rate))
+                element("cbc:Percent", decimal(if (category == "E") BigDecimal.ZERO else line.taxRate))
                 if (category == "E") {
-                    element("cbc:TaxExemptionReason", "Steuerbefreiung nach § 19 UStG (Kleinunternehmerregelung)")
+                    element(
+                        "cbc:TaxExemptionReason",
+                        "Steuerbefreiung nach § 19 UStG (Kleinunternehmerregelung)"
+                    )
+                }
+                append("<cac:TaxScheme>")
+                element("cbc:ID", "VAT")
+                append("</cac:TaxScheme></cac:ClassifiedTaxCategory>")
+                append("</cac:Item><cac:Price>")
+                element("cbc:PriceAmount", amount(line.unitPrice), " currencyID=\"EUR\"")
+                append("</cac:Price></cac:InvoiceLine>")
+            }
+
+            append("<cac:TaxTotal>")
+            element("cbc:TaxAmount", amount(totalTax), " currencyID=\"EUR\"")
+            taxGroups.forEach { group ->
+                append("<cac:TaxSubtotal>")
+                element("cbc:TaxableAmount", amount(group.taxableAmount), " currencyID=\"EUR\"")
+                element("cbc:TaxAmount", amount(group.taxAmount), " currencyID=\"EUR\"")
+                append("<cac:TaxCategory>")
+                element("cbc:ID", group.category)
+                element("cbc:Percent", decimal(group.rate))
+                if (group.category == "E") {
+                    element(
+                        "cbc:TaxExemptionReason",
+                        "Steuerbefreiung nach § 19 UStG (Kleinunternehmerregelung)"
+                    )
                 }
                 append("<cac:TaxScheme>")
                 element("cbc:ID", "VAT")
@@ -173,31 +201,11 @@ object XRechnungUblGenerator {
             append("</cac:TaxTotal>")
 
             append("<cac:LegalMonetaryTotal>")
-            element("cbc:LineExtensionAmount", amount(net), """ currencyID="EUR"""")
-            element("cbc:TaxExclusiveAmount", amount(net), """ currencyID="EUR"""")
-            element("cbc:TaxInclusiveAmount", amount(payable), """ currencyID="EUR"""")
-            element("cbc:PayableAmount", amount(payable), """ currencyID="EUR"""")
+            element("cbc:LineExtensionAmount", amount(net), " currencyID=\"EUR\"")
+            element("cbc:TaxExclusiveAmount", amount(net), " currencyID=\"EUR\"")
+            element("cbc:TaxInclusiveAmount", amount(payable), " currencyID=\"EUR\"")
+            element("cbc:PayableAmount", amount(payable), " currencyID=\"EUR\"")
             append("</cac:LegalMonetaryTotal>")
-
-            document.lines.forEachIndexed { index, line ->
-                val lineNet = lineNets[index]
-                val category = category(line.taxRate, document.showVat)
-                append("<cac:InvoiceLine>")
-                element("cbc:ID", (index + 1).toString())
-                element("cbc:InvoicedQuantity", decimal(line.quantity), """ unitCode="C62"""")
-                element("cbc:LineExtensionAmount", amount(lineNet), """ currencyID="EUR"""")
-                append("<cac:Item>")
-                element("cbc:Name", line.description)
-                append("<cac:ClassifiedTaxCategory>")
-                element("cbc:ID", category)
-                element("cbc:Percent", decimal(if (category == "E") BigDecimal.ZERO else line.taxRate))
-                append("<cac:TaxScheme>")
-                element("cbc:ID", "VAT")
-                append("</cac:TaxScheme></cac:ClassifiedTaxCategory>")
-                append("</cac:Item><cac:Price>")
-                element("cbc:PriceAmount", amount(line.unitPrice), """ currencyID="EUR"""")
-                append("</cac:Price></cac:InvoiceLine>")
-            }
             append("</Invoice>")
         }
     }
@@ -235,8 +243,8 @@ object XRechnungUblGenerator {
         if (party.postalCode.isBlank()) errors += "$label: Postleitzahl fehlt."
         if (party.city.isBlank()) errors += "$label: Ort fehlt."
         if (!Regex("^[A-Za-z]{2}$").matches(party.countryCode)) errors += "$label: ungültiger ISO-Ländercode."
-        if (party.email.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(party.email).matches()) {
-            errors += "$label: gültige E-Mail-Adresse für die elektronische Adresse fehlt."
+        if (party.email.isBlank() || !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(party.email)) {
+            errors += "$label: gültige E-Mail-Adresse fehlt."
         }
     }
 
