@@ -303,7 +303,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             if (errors.isNotEmpty()) {
                 Toast.makeText(
                     this,
-                    "E-Rechnung nicht erstellt:\\n" + errors.joinToString("\\n"),
+                    "E-Rechnung nicht erstellt:\n" + errors.joinToString("\n"),
                     Toast.LENGTH_LONG
                 ).show()
                 return
