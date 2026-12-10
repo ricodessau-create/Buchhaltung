@@ -26,7 +26,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="12dp"
+        android:padding="8dp"
         android:background="?attr/colorSurface"
         android:elevation="4dp">
 
@@ -35,8 +35,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="3dp"
             android:text="Drucken"
+            android:textSize="11sp"
             app:icon="@drawable/ic_print" />
 
         <com.google.android.material.button.MaterialButton
@@ -44,9 +45,21 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
-            android:text="E-Mail"
+            android:layout_marginHorizontal="3dp"
+            android:text="PDF teilen"
+            android:textSize="11sp"
             app:icon="@drawable/ic_email"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEInvoice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="3dp"
+            android:text="E-Rechnung"
+            android:textSize="11sp"
+            app:icon="@drawable/ic_invoice"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
 
     </LinearLayout>
