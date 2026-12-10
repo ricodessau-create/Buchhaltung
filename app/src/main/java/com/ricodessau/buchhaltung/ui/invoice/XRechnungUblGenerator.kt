@@ -155,31 +155,6 @@ object XRechnungUblGenerator {
                 append("</cac:PayeeFinancialAccount></cac:PaymentMeans>")
             }
 
-            document.lines.forEachIndexed { index, line ->
-                val category = category(line.taxRate, document.showVat)
-                append("<cac:InvoiceLine>")
-                element("cbc:ID", (index + 1).toString())
-                element("cbc:InvoicedQuantity", decimal(line.quantity), " unitCode=\"C62\"")
-                element("cbc:LineExtensionAmount", amount(lineNets[index]), " currencyID=\"EUR\"")
-                append("<cac:Item>")
-                element("cbc:Name", line.description)
-                append("<cac:ClassifiedTaxCategory>")
-                element("cbc:ID", category)
-                element("cbc:Percent", decimal(if (category == "E") BigDecimal.ZERO else line.taxRate))
-                if (category == "E") {
-                    element(
-                        "cbc:TaxExemptionReason",
-                        "Steuerbefreiung nach § 19 UStG (Kleinunternehmerregelung)"
-                    )
-                }
-                append("<cac:TaxScheme>")
-                element("cbc:ID", "VAT")
-                append("</cac:TaxScheme></cac:ClassifiedTaxCategory>")
-                append("</cac:Item><cac:Price>")
-                element("cbc:PriceAmount", decimal(line.unitPrice), " currencyID=\"EUR\"")
-                append("</cac:Price></cac:InvoiceLine>")
-            }
-
             append("<cac:TaxTotal>")
             element("cbc:TaxAmount", amount(totalTax), " currencyID=\"EUR\"")
             taxGroups.forEach { group ->
@@ -208,6 +183,31 @@ object XRechnungUblGenerator {
             element("cbc:TaxInclusiveAmount", amount(payable), " currencyID=\"EUR\"")
             element("cbc:PayableAmount", amount(payable), " currencyID=\"EUR\"")
             append("</cac:LegalMonetaryTotal>")
+
+            document.lines.forEachIndexed { index, line ->
+                val category = category(line.taxRate, document.showVat)
+                append("<cac:InvoiceLine>")
+                element("cbc:ID", (index + 1).toString())
+                element("cbc:InvoicedQuantity", decimal(line.quantity), " unitCode=\"C62\"")
+                element("cbc:LineExtensionAmount", amount(lineNets[index]), " currencyID=\"EUR\"")
+                append("<cac:Item>")
+                element("cbc:Name", line.description)
+                append("<cac:ClassifiedTaxCategory>")
+                element("cbc:ID", category)
+                element("cbc:Percent", decimal(if (category == "E") BigDecimal.ZERO else line.taxRate))
+                if (category == "E") {
+                    element(
+                        "cbc:TaxExemptionReason",
+                        "Steuerbefreiung nach § 19 UStG (Kleinunternehmerregelung)"
+                    )
+                }
+                append("<cac:TaxScheme>")
+                element("cbc:ID", "VAT")
+                append("</cac:TaxScheme></cac:ClassifiedTaxCategory>")
+                append("</cac:Item><cac:Price>")
+                element("cbc:PriceAmount", decimal(line.unitPrice), " currencyID=\"EUR\"")
+                append("</cac:Price></cac:InvoiceLine>")
+            }
             append("</Invoice>")
         }
     }
