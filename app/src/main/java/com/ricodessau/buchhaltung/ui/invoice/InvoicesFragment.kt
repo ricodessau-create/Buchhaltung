@@ -103,15 +103,24 @@ class InvoicesFragment : Fragment() {
 
         (binding.inputCustomer as AutoCompleteTextView).setOnItemClickListener { _, _, position, _ ->
             val selected = customerList.getOrNull(position) ?: return@setOnItemClickListener
-            val address = listOf(selected.address, selected.city)
-                .filter { it.isNotEmpty() }.joinToString(", ")
-            binding.inputCustomerAddress.setText(address)
+            binding.inputCustomerAddress.setText(selected.address)
+            val oldCity = selected.city.trim()
+            val cityMatch = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(oldCity)
+            binding.inputCustomerPostalCode.setText(cityMatch?.groupValues?.get(1).orEmpty())
+            binding.inputCustomerCity.setText(cityMatch?.groupValues?.get(2) ?: oldCity)
             binding.inputCustomerEmail.setText(selected.email)
         }
 
         adapter = InvoiceAdapter(
             onEdit           = { invoice -> startEditing(invoice) },
             onDelete         = { invoice -> viewModel.delete(invoice) },
+            onMarkPaid       = { invoice, paymentDate ->
+                viewModel.update(invoice.copy(
+                    status = "bezahlt",
+                    paymentDate = paymentDate,
+                    reminderLevel = 0
+                ))
+            },
             onUpdateReminder = { invoice, level -> viewModel.updateReminderLevel(invoice, level) }
         )
 
@@ -319,6 +328,10 @@ class InvoicesFragment : Fragment() {
         binding.inputPaymentDate.setText(invoice.paymentDate)
         binding.inputCustomer.setText(invoice.customer)
         binding.inputCustomerAddress.setText(invoice.customerAddress)
+        binding.inputCustomerPostalCode.setText(invoice.customerPostalCode)
+        binding.inputCustomerCity.setText(invoice.customerCity)
+        binding.inputCustomerCountry.setText(invoice.customerCountry)
+        binding.inputBuyerReference.setText(invoice.buyerReference)
         binding.inputCustomerEmail.setText(invoice.customerEmail)
         binding.inputTax.setText("%.0f".format(invoice.taxRate))
 
@@ -357,6 +370,10 @@ class InvoicesFragment : Fragment() {
         val paymentDate     = binding.inputPaymentDate.text.toString().trim()
         val customer        = binding.inputCustomer.text.toString().trim()
         val customerAddress = binding.inputCustomerAddress.text.toString().trim()
+        val customerPostalCode = binding.inputCustomerPostalCode.text.toString().trim()
+        val customerCity = binding.inputCustomerCity.text.toString().trim()
+        val customerCountry = binding.inputCustomerCountry.text.toString().trim().uppercase()
+        val buyerReference = binding.inputBuyerReference.text.toString().trim()
         val customerEmail   = binding.inputCustomerEmail.text.toString().trim()
         val status          = (binding.inputStatus as AutoCompleteTextView).text.toString().trim()
         val items           = collectItems()
@@ -370,8 +387,21 @@ class InvoicesFragment : Fragment() {
             return
         }
 
-        val net    = items.sumOf { it.qty * it.unitPrice }
-        val gross  = if (prefs.showMwst) items.sumOf { it.qty * it.unitPrice * (1 + it.taxRate / 100.0) } else net
+        if (status.equals("Bezahlt", ignoreCase = true) && paymentDate.isBlank()) {
+            Toast.makeText(requireContext(), "Bitte das Zahlungsdatum für bezahlte Rechnungen angeben.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (items.any { !it.qty.isFinite() || it.qty <= 0.0 || !it.unitPrice.isFinite() || it.unitPrice < 0.0 || !it.taxRate.isFinite() || it.taxRate < 0.0 || it.taxRate > 100.0 }) {
+            Toast.makeText(requireContext(), "Bitte Menge, Preis und Steuersatz jeder Position prüfen.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val net = items.sumOf { it.qty * it.unitPrice }
+        val gross = if (prefs.showMwst) items.sumOf { it.qty * it.unitPrice * (1 + it.taxRate / 100.0) } else net
+        if (!net.isFinite() || !gross.isFinite() || gross <= 0.0) {
+            Toast.makeText(requireContext(), "Der Rechnungsbetrag muss größer 0 sein.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val avgTax = if (net > 0 && prefs.showMwst) ((gross - net) / net) * 100.0 else 0.0
         val itemsJson = serializeItems(items)
 
@@ -384,6 +414,10 @@ class InvoicesFragment : Fragment() {
                     paymentDate     = paymentDate,
                     customer        = customer,
                     customerAddress = customerAddress,
+                    customerPostalCode = customerPostalCode,
+                    customerCity = customerCity,
+                    customerCountry = customerCountry,
+                    buyerReference = buyerReference,
                     customerEmail   = customerEmail,
                     netAmount       = net,
                     taxRate         = avgTax,
@@ -394,7 +428,7 @@ class InvoicesFragment : Fragment() {
             )
             cancelEditing()
         } else {
-            prefs.lastInvoiceNumber += 1
+            prefs.lastInvoiceNumber = maxOf(prefs.lastInvoiceNumber, number.substringAfterLast("-").toIntOrNull() ?: prefs.lastInvoiceNumber)
             viewModel.add(
                 Invoice(
                     number          = number,
@@ -403,6 +437,10 @@ class InvoicesFragment : Fragment() {
                     paymentDate     = paymentDate,
                     customer        = customer,
                     customerAddress = customerAddress,
+                    customerPostalCode = customerPostalCode,
+                    customerCity = customerCity,
+                    customerCountry = customerCountry,
+                    buyerReference = buyerReference,
                     customerEmail   = customerEmail,
                     netAmount       = net,
                     taxRate         = avgTax,
@@ -421,6 +459,7 @@ class InvoicesFragment : Fragment() {
                 customerRepository.add(Customer(
                     name    = customer,
                     address = customerAddress,
+                    city = listOf(customerPostalCode, customerCity).filter { it.isNotBlank() }.joinToString(" "),
                     email   = customerEmail
                 ))
             }
@@ -433,6 +472,10 @@ class InvoicesFragment : Fragment() {
         binding.inputPaymentDate.text?.clear()
         binding.inputCustomer.text?.clear()
         binding.inputCustomerAddress.text?.clear()
+        binding.inputCustomerPostalCode.text?.clear()
+        binding.inputCustomerCity.text?.clear()
+        binding.inputCustomerCountry.setText("DE")
+        binding.inputBuyerReference.text?.clear()
         binding.inputCustomerEmail.text?.clear()
         binding.inputTax.setText("19")
         (binding.inputStatus as AutoCompleteTextView).setText(statusOptionen[0], false)

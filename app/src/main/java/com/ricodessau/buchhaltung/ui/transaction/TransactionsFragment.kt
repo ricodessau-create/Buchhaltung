@@ -36,9 +36,8 @@ class TransactionsFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val db   = AppDatabase.get(requireContext())
-        val repo = TransactionRepository(db.transactionDao())
-        viewModel = TransactionsViewModel(repo)
+        val db = AppDatabase.get(requireContext())
+        viewModel = TransactionsViewModel(TransactionRepository(db.transactionDao()))
 
         binding.inputDate.apply {
             isFocusable = false
@@ -52,9 +51,7 @@ class TransactionsFragment : Fragment() {
         }
 
         val typeAdapter = ArrayAdapter(
-            requireContext(),
-            android.R.layout.simple_dropdown_item_1line,
-            listOf("Einnahme", "Ausgabe")
+            requireContext(), android.R.layout.simple_dropdown_item_1line, listOf("Einnahme", "Ausgabe")
         )
         (binding.inputType as AutoCompleteTextView).apply {
             setAdapter(typeAdapter)
@@ -62,12 +59,11 @@ class TransactionsFragment : Fragment() {
             setOnClickListener { showDropDown() }
             setOnItemClickListener { _, _, _, _ -> updateCategoryDropdown() }
         }
-
         updateCategoryDropdown()
 
         adapter = TransactionAdapter { transaction -> viewModel.delete(transaction) }
         binding.recyclerTransactions.layoutManager = LinearLayoutManager(requireContext())
-        binding.recyclerTransactions.adapter       = adapter
+        binding.recyclerTransactions.adapter = adapter
 
         binding.btnAddTransaction.setOnClickListener { saveTransaction() }
         binding.btnPrevMonth.setOnClickListener { viewModel.previousMonth() }
@@ -82,55 +78,77 @@ class TransactionsFragment : Fragment() {
     }
 
     private fun updateCategoryDropdown() {
-        val typeText = (binding.inputType as AutoCompleteTextView).text.toString()
-        val cats = if (typeText == "Einnahme") EuerExporter.EINNAHMEN_KATEGORIEN
-                   else EuerExporter.AUSGABEN_KATEGORIEN
-        val catAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, cats)
+        val isIncome = (binding.inputType as AutoCompleteTextView).text.toString() == "Einnahme"
+        val categories = if (isIncome) EuerExporter.EINNAHMEN_KATEGORIEN else EuerExporter.AUSGABEN_KATEGORIEN
+        val categoryAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, categories)
         (binding.inputCategory as AutoCompleteTextView).apply {
-            setAdapter(catAdapter)
-            setText(cats.first(), false)
+            setAdapter(categoryAdapter)
+            setText(categories.first(), false)
+        }
+        binding.inputVatAmount.isEnabled = !isIncome
+        binding.checkboxTaxPrepayment.isEnabled = !isIncome
+        if (isIncome) {
+            binding.inputVatAmount.setText("0")
+            binding.checkboxTaxPrepayment.isChecked = false
         }
     }
 
     private fun saveTransaction() {
-        val date            = binding.inputDate.text.toString().trim()
-        val typeText        = (binding.inputType as AutoCompleteTextView).text.toString()
-        val type            = if (typeText == "Einnahme") "income" else "expense"
-        val category        = (binding.inputCategory as AutoCompleteTextView).text.toString().trim()
-        val desc            = binding.inputDescription.text.toString().trim()
-        val amtText         = binding.inputAmount.text.toString().replace(",", ".").trim()
-        val receipt         = binding.inputReceiptNumber.text.toString().trim()
-        val isRecurring     = binding.checkboxRecurring.isChecked
-        val recurringDay    = date.substringAfterLast("-").toIntOrNull() ?: 1
-        val isTaxPrepayment = binding.checkboxTaxPrepayment.isChecked
+        val date = binding.inputDate.text.toString().trim()
+        val typeText = (binding.inputType as AutoCompleteTextView).text.toString()
+        val type = if (typeText == "Einnahme") "income" else "expense"
+        val category = (binding.inputCategory as AutoCompleteTextView).text.toString().trim()
+        val description = binding.inputDescription.text.toString().trim()
+        val amountText = binding.inputAmount.text.toString().replace(",", ".").trim()
+        val vatText = binding.inputVatAmount.text.toString().replace(",", ".").trim()
+        val receipt = binding.inputReceiptNumber.text.toString().trim()
+        val recurring = binding.checkboxRecurring.isChecked
+        val recurringDay = date.substringAfterLast("-").toIntOrNull() ?: 1
+        val taxPrepayment = binding.checkboxTaxPrepayment.isChecked
 
-        if (date.isEmpty() || category.isEmpty() || amtText.isEmpty()) {
-            Toast.makeText(requireContext(), "Bitte alle Pflichtfelder ausfüllen", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val amount = amtText.toDoubleOrNull() ?: run {
-            Toast.makeText(requireContext(), "Ungültiger Betrag", Toast.LENGTH_SHORT).show()
+        if (date.isEmpty() || category.isEmpty() || amountText.isEmpty()) {
+            Toast.makeText(requireContext(), "Bitte Datum, Kategorie und Betrag ausfüllen.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        viewModel.add(Transaction(
-            date            = date,
-            type            = type,
-            category        = category,
-            description     = desc.ifEmpty { null },
-            amount          = amount,
-            receiptNumber   = receipt,
-            isRecurring     = isRecurring,
-            recurringDay    = if (isRecurring) recurringDay else 0,
-            isTaxPrepayment = isTaxPrepayment
-        ))
+        val amount = amountText.toDoubleOrNull()
+        val vatAmount = vatText.toDoubleOrNull()
+        if (amount == null || !amount.isFinite() || amount <= 0.0) {
+            Toast.makeText(requireContext(), "Bitte einen gültigen Betrag größer 0 eingeben.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (vatAmount == null || !vatAmount.isFinite() || vatAmount < 0.0 || vatAmount > amount) {
+            Toast.makeText(requireContext(), "Die Vorsteuer muss zwischen 0 € und dem Gesamtbetrag liegen.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (type == "income" && vatAmount > 0.0) {
+            Toast.makeText(requireContext(), "Vorsteuer kann nur bei Ausgaben erfasst werden.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        viewModel.add(
+            Transaction(
+                date = date,
+                type = type,
+                category = category,
+                description = description.ifEmpty { null },
+                amount = amount,
+                receiptNumber = receipt,
+                isRecurring = recurring,
+                recurringDay = if (recurring) recurringDay else 0,
+                isTaxPrepayment = taxPrepayment,
+                vatAmount = vatAmount
+            )
+        )
 
         binding.inputDate.text?.clear()
         binding.inputDescription.text?.clear()
         binding.inputAmount.text?.clear()
+        binding.inputVatAmount.setText("0")
         binding.inputReceiptNumber.text?.clear()
         binding.checkboxRecurring.isChecked = false
         binding.checkboxTaxPrepayment.isChecked = false
+        Toast.makeText(requireContext(), "Buchung gespeichert.", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroyView() {

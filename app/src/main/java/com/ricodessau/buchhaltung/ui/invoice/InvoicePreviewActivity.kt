@@ -3,6 +3,7 @@ package com.ricodessau.buchhaltung.ui.invoice
 import android.content.Intent
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
+import android.view.View
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.WebView
@@ -12,9 +13,11 @@ import androidx.core.content.FileProvider
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.ricodessau.buchhaltung.R
+import com.ricodessau.buchhaltung.ui.escapeHtml
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import org.json.JSONArray
 import java.io.File
+import java.math.BigDecimal
 
 class InvoicePreviewActivity : AppCompatActivity() {
 
@@ -30,6 +33,10 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val paymentDate     = intent.getStringExtra("invoice_payment_date")     ?: ""
         val customer        = intent.getStringExtra("invoice_customer")         ?: ""
         val customerAddress = intent.getStringExtra("invoice_customer_address") ?: ""
+        val customerPostalCode = intent.getStringExtra("invoice_customer_postal_code") ?: ""
+        val customerCity = intent.getStringExtra("invoice_customer_city") ?: ""
+        val customerCountry = intent.getStringExtra("invoice_customer_country") ?: "DE"
+        val buyerReference = intent.getStringExtra("invoice_buyer_reference") ?: ""
         val customerEmail   = intent.getStringExtra("invoice_customer_email")   ?: ""
         val net             = intent.getDoubleExtra("invoice_net",   0.0)
         val tax             = intent.getDoubleExtra("invoice_tax",  19.0)
@@ -62,6 +69,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
         findViewById<MaterialButton>(R.id.btnPrint).setOnClickListener { printInvoice(number) }
         findViewById<MaterialButton>(R.id.btnEmail).setOnClickListener { exportPdfAndShare(number) }
+        findViewById<MaterialButton>(R.id.btnEInvoice).setOnClickListener {
+            exportXRechnungAndShare(
+                number, date, dueDate, customer, customerAddress, customerPostalCode,
+                customerCity, customerCountry, customerEmail, buyerReference,
+                net, gross, itemsJson, company
+            )
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -109,16 +123,16 @@ class InvoicePreviewActivity : AppCompatActivity() {
             "storniert", "cancelled" -> "#DC2626"
             else                     -> "#2563EB"
         }
-        val companyName = company.name.ifEmpty { "Mein Unternehmen" }
+        val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
         val contactLine = listOf(company.street, company.city, company.phone, company.email)
-            .filter { it.isNotEmpty() }.joinToString(" · ")
+            .filter { it.isNotEmpty() }.joinToString(" · ").escapeHtml()
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
             footerParts += if (company.bank.isNotEmpty())
-                "IBAN: ${company.iban} (${company.bank})" else "IBAN: ${company.iban}"
+                "IBAN: ${company.iban.escapeHtml()} (${company.bank.escapeHtml()})" else "IBAN: ${company.iban.escapeHtml()}"
         }
         if (company.taxId.isNotEmpty()) footerParts += "St-Nr.: ${company.taxId}"
-        val footerLine = footerParts.joinToString("  ·  ")
+        val footerLine = footerParts.joinToString("  ·  ").escapeHtml()
 
         val items = deserializeItems(itemsJson)
         val taxHeader   = if (showMwst) "<th class=\"right\">MwSt.</th>" else ""
@@ -128,7 +142,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             items.joinToString("\n") { item ->
                 val lineNet  = item.qty * item.unitPrice
                 val taxCell  = if (showMwst) "<td class=\"right\">${"%.0f".format(item.taxRate)} %</td>" else ""
-                "<tr><td>${item.description.ifEmpty { "–" }}</td>" +
+                "<tr><td>${(item.description.ifEmpty { "–" }).escapeHtml()}</td>" +
                 "<td class=\"right\">${"%.2f".format(item.qty)}</td>" +
                 "<td class=\"right\">${"%.2f".format(item.unitPrice)} €</td>" +
                 "$taxCell<td class=\"right\">${"%.2f".format(lineNet)} €</td></tr>"
@@ -157,12 +171,12 @@ class InvoicePreviewActivity : AppCompatActivity() {
             else -> ""
         }
 
-        val dueDateLine   = if (dueDate.isNotEmpty()) """<div class="label" style="margin-top:8px">Fällig am</div><div class="value">$dueDate</div>""" else ""
-        val paymentLine   = if (paymentDate.isNotEmpty()) """<div class="label" style="margin-top:8px;color:#16A34A">Bezahlt am</div><div class="value" style="color:#16A34A">$paymentDate</div>""" else ""
+        val dueDateLine   = if (dueDate.isNotEmpty()) """<div class="label" style="margin-top:8px">Fällig am</div><div class="value">${dueDate.escapeHtml()}</div>""" else ""
+        val paymentLine   = if (paymentDate.isNotEmpty()) """<div class="label" style="margin-top:8px;color:#16A34A">Bezahlt am</div><div class="value" style="color:#16A34A">${paymentDate.escapeHtml()}</div>""" else ""
         val customerBlock = buildString {
-            append("""<div class="name">$customer</div>""")
-            if (customerAddress.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;margin-top:2px;">$customerAddress</div>""")
-            if (customerEmail.isNotEmpty())   append("""<div style="font-size:12px;color:#6b7280;">$customerEmail</div>""")
+            append("""<div class="name">${customer.escapeHtml()}</div>""")
+            if (customerAddress.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;margin-top:2px;">${customerAddress.escapeHtml()}</div>""")
+            if (customerEmail.isNotEmpty())   append("""<div style="font-size:12px;color:#6b7280;">${customerEmail.escapeHtml()}</div>""")
         }
 
         return """
@@ -198,8 +212,8 @@ class InvoicePreviewActivity : AppCompatActivity() {
               ${if (contactLine.isNotEmpty()) """<div class="contact-line">$contactLine</div>""" else ""}
             </div>
             <div class="invoice-meta">
-              <div class="label">Rechnungsnummer</div><div class="value">$number</div>
-              <div class="label" style="margin-top:8px">Datum</div><div class="value">$date</div>
+              <div class="label">Rechnungsnummer</div><div class="value">${number.escapeHtml()}</div>
+              <div class="label" style="margin-top:8px">Datum</div><div class="value">${date.escapeHtml()}</div>
               $dueDateLine
               $paymentLine
             </div>
@@ -214,13 +228,105 @@ class InvoicePreviewActivity : AppCompatActivity() {
             $mwstBlock
           </div>
           $kleinunternehmerHinweis
-          <div style="margin-top:16px"><span class="status-badge">${status.replaceFirstChar { it.uppercase() }}</span></div>
+          <div style="margin-top:16px"><span class="status-badge">${status.replaceFirstChar { it.uppercase() }.escapeHtml()}</span></div>
           <div class="footer">
             Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen.
             ${if (footerLine.isNotEmpty()) "<br>$footerLine" else ""}
           </div>
         </div></body></html>
         """.trimIndent()
+    }
+
+    private fun exportXRechnungAndShare(
+        number: String,
+        date: String,
+        dueDate: String,
+        customer: String,
+        customerStreet: String,
+        customerPostalCode: String,
+        customerCity: String,
+        customerCountry: String,
+        customerEmail: String,
+        buyerReference: String,
+        net: Double,
+        gross: Double,
+        itemsJson: String,
+        company: CompanyPreferences
+    ) {
+        try {
+            val oldSellerCity = company.city.trim()
+            val oldSellerAddress = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(oldSellerCity)
+            val sellerPostalCode = company.postalCode.ifBlank {
+                oldSellerAddress?.groupValues?.get(1).orEmpty()
+            }
+            val sellerCity = if (company.postalCode.isBlank() && oldSellerAddress != null) {
+                oldSellerAddress.groupValues[2]
+            } else oldSellerCity
+
+            val document = XRechnungDocument(
+                invoiceNumber = number,
+                issueDate = date,
+                dueDate = dueDate,
+                buyerReference = buyerReference,
+                seller = XRechnungParty(
+                    name = company.name,
+                    street = company.street,
+                    postalCode = sellerPostalCode,
+                    city = sellerCity,
+                    countryCode = company.countryCode,
+                    email = company.email,
+                    taxNumberOrVatId = company.taxId
+                ),
+                buyer = XRechnungParty(
+                    name = customer,
+                    street = customerStreet,
+                    postalCode = customerPostalCode,
+                    city = customerCity,
+                    countryCode = customerCountry,
+                    email = customerEmail
+                ),
+                lines = deserializeItems(itemsJson).map { item ->
+                    XRechnungLine(
+                        description = item.description,
+                        quantity = BigDecimal.valueOf(item.qty),
+                        unitPrice = BigDecimal.valueOf(item.unitPrice),
+                        taxRate = BigDecimal.valueOf(item.taxRate)
+                    )
+                },
+                showVat = company.showMwst,
+                iban = company.iban,
+                netAmount = BigDecimal.valueOf(net),
+                grossAmount = BigDecimal.valueOf(gross)
+            )
+
+            val errors = XRechnungUblGenerator.validate(document)
+            if (errors.isNotEmpty()) {
+                Toast.makeText(
+                    this,
+                    "E-Rechnung nicht erstellt:\n" + errors.joinToString("\n"),
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+
+            val xml = XRechnungUblGenerator.generate(document)
+            val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val file = File(cacheDir, "XRechnung_$safeName.xml")
+            file.writeText(xml, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "application/xml"
+                putExtra(Intent.EXTRA_SUBJECT, "E-Rechnung $number (XRechnung)")
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, "XRechnung versenden"))
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "E-Rechnung konnte nicht erstellt werden: ${error.message ?: "Unbekannter Fehler"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun printInvoice(number: String) {
@@ -231,18 +337,61 @@ class InvoicePreviewActivity : AppCompatActivity() {
     }
 
     private fun exportPdfAndShare(number: String) {
-        val file = File(cacheDir, "Rechnung_$number.pdf")
-        try {
+        webView.post {
+            val viewWidth = webView.width
+            val contentHeight = (webView.contentHeight * webView.scale).toInt()
+            if (viewWidth <= 0 || contentHeight <= 0) {
+                Toast.makeText(this, "Rechnung wird noch geladen. Bitte erneut versuchen.", Toast.LENGTH_SHORT).show()
+                return@post
+            }
+
+            val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val file = File(cacheDir, "Rechnung_$safeName.pdf")
+            val originalLayoutParams = webView.layoutParams
+            val originalHeight = originalLayoutParams.height
             val pdfDocument = PdfDocument()
-            val page = pdfDocument.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
-            if (webView.width > 0) page.canvas.scale(595f / webView.width, 595f / webView.width)
-            webView.draw(page.canvas)
-            pdfDocument.finishPage(page)
-            file.outputStream().use { pdfDocument.writeTo(it) }
-            pdfDocument.close()
-            sharePdfFile(file, number)
-        } catch (e: Exception) {
-            Toast.makeText(this, "PDF-Export fehlgeschlagen: ${e.message}", Toast.LENGTH_SHORT).show()
+
+            try {
+                webView.layoutParams = originalLayoutParams.apply { height = contentHeight }
+                webView.measure(
+                    View.MeasureSpec.makeMeasureSpec(viewWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(contentHeight, View.MeasureSpec.EXACTLY)
+                )
+                webView.layout(0, 0, viewWidth, contentHeight)
+
+                val pageWidth = 595
+                val pageHeight = 842
+                val scale = pageWidth.toFloat() / viewWidth.toFloat()
+                val sourcePageHeight = (pageHeight / scale).toInt().coerceAtLeast(1)
+                val pageCount = kotlin.math.ceil(contentHeight.toDouble() / sourcePageHeight).toInt().coerceAtLeast(1)
+
+                for (pageIndex in 0 until pageCount) {
+                    val page = pdfDocument.startPage(
+                        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
+                    )
+                    page.canvas.save()
+                    page.canvas.scale(scale, scale)
+                    page.canvas.translate(0f, -pageIndex * sourcePageHeight.toFloat())
+                    webView.draw(page.canvas)
+                    page.canvas.restore()
+                    pdfDocument.finishPage(page)
+                }
+
+                file.outputStream().use { output -> pdfDocument.writeTo(output) }
+                sharePdfFile(file, number)
+            } catch (error: Exception) {
+                file.delete()
+                Toast.makeText(
+                    this,
+                    "PDF-Export fehlgeschlagen: ${error.message ?: "Unbekannter Fehler"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                pdfDocument.close()
+                originalLayoutParams.height = originalHeight
+                webView.layoutParams = originalLayoutParams
+                webView.requestLayout()
+            }
         }
     }
 

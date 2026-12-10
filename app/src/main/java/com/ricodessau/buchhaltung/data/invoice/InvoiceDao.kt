@@ -12,7 +12,13 @@ interface InvoiceDao {
     @Query("SELECT * FROM invoices WHERE date LIKE :yearMonth || '%' ORDER BY date DESC")
     fun getByMonth(yearMonth: String): Flow<List<Invoice>>
 
-    @Query("SELECT * FROM invoices WHERE paymentDate LIKE :yearMonth || '%' ORDER BY paymentDate DESC")
+    @Query("""
+        SELECT * FROM invoices
+        WHERE paymentDate LIKE :yearMonth || '%'
+           OR (paymentDate = '' AND date LIKE :yearMonth || '%'
+               AND lower(status) IN ('bezahlt', 'paid'))
+        ORDER BY CASE WHEN paymentDate = '' THEN date ELSE paymentDate END DESC
+    """)
     fun getByPaymentMonth(yearMonth: String): Flow<List<Invoice>>
 
     @Query("SELECT * FROM invoices WHERE date LIKE :year || '%' ORDER BY date DESC")

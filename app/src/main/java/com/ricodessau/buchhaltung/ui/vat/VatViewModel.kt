@@ -26,7 +26,6 @@ class VatViewModel(
 ) : ViewModel() {
 
     private val calendar = Calendar.getInstance()
-
     private val _yearMonth = MutableStateFlow(formatYearMonth(calendar))
     val yearMonth: StateFlow<String> = _yearMonth.asStateFlow()
 
@@ -37,35 +36,36 @@ class VatViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val invoices: Flow<List<Invoice>> = _yearMonth
-        .flatMapLatest { ym -> invoiceDao.getByMonth(ym) }
+        .flatMapLatest { ym -> invoiceDao.getByPaymentMonth(ym) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val transactions: Flow<List<Transaction>> = _yearMonth
         .flatMapLatest { ym -> transactionDao.getByMonth(ym) }
 
-    val summary: StateFlow<VatSummary> = combine(
-        invoices, transactions, displayMonth
-    ) { invList, trxList, period ->
+    val summary: StateFlow<VatSummary> = combine(invoices, transactions, displayMonth) { invList, trxList, period ->
+        val paidInvoices = invList.filter { it.status.equals("bezahlt", true) || it.status.equals("paid", true) }
+        val outputVat = paidInvoices.sumOf { (it.grossAmount - it.netAmount).coerceAtLeast(0.0) }
 
-        val bezahltRechnungen = invList.filter {
-            it.status.lowercase() in listOf("bezahlt", "paid")
+        // Do not mistake the full gross expense for deductible input VAT.
+        // Only the separately recorded VAT amount is included.
+        val inputVatEntries = trxList.filter {
+            it.type == "expense" && it.vatAmount > 0.0
         }
-        val ustVereinnahmt = bezahltRechnungen.sumOf { it.grossAmount - it.netAmount }
-
-        val vorsteuerBuchungen = trxList.filter {
-            it.category == "Vorsteuer (gezahlt)"
-        }
-        val vorsteuern = vorsteuerBuchungen.sumOf { it.amount }
+        val inputVat = inputVatEntries.sumOf { it.vatAmount }
 
         VatSummary(
-            displayPeriod       = period,
-            ustVereinnnahmt     = ustVereinnahmt,
-            vorsteuern          = vorsteuern,
-            zahllast            = ustVereinnahmt - vorsteuern,
-            invoices            = bezahltRechnungen,
-            vorsteuerBuchungen  = vorsteuerBuchungen
+            displayPeriod = period,
+            ustVereinnnahmt = outputVat,
+            vorsteuern = inputVat,
+            zahllast = outputVat - inputVat,
+            invoices = paidInvoices,
+            vorsteuerBuchungen = inputVatEntries
         )
-    }.stateIn(viewModelScope, SharingStarted.Lazily, VatSummary("", 0.0, 0.0, 0.0, emptyList(), emptyList()))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Lazily,
+        VatSummary("", 0.0, 0.0, 0.0, emptyList(), emptyList())
+    )
 
     fun previousMonth() {
         calendar.add(Calendar.MONTH, -1)

@@ -164,6 +164,16 @@
             android:textStyle="bold"
             android:layout_marginBottom="8dp" />
 
+        <TextView
+            android:id="@+id/textEmptyTransactions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="20dp"
+            android:gravity="center"
+            android:text="Für diesen Monat gibt es noch keine Buchungen."
+            android:textColor="#64748B"
+            android:visibility="gone" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerRecent"
             android:layout_width="match_parent"

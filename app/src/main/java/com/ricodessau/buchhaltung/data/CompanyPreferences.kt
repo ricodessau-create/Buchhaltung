@@ -14,9 +14,17 @@ class CompanyPreferences(context: Context) {
         get() = prefs.getString("street", "") ?: ""
         set(v) { prefs.edit().putString("street", v).apply() }
 
+    var postalCode: String
+        get() = prefs.getString("postalCode", "") ?: ""
+        set(v) { prefs.edit().putString("postalCode", v).apply() }
+
     var city: String
         get() = prefs.getString("city", "") ?: ""
         set(v) { prefs.edit().putString("city", v).apply() }
+
+    var countryCode: String
+        get() = prefs.getString("countryCode", "DE") ?: "DE"
+        set(v) { prefs.edit().putString("countryCode", v.uppercase()).apply() }
 
     var phone: String
         get() = prefs.getString("phone", "") ?: ""

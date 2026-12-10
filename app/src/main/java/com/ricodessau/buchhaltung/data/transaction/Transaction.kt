@@ -15,5 +15,6 @@ data class Transaction(
     val invoiceId: Int = 0,
     val isRecurring: Boolean = false,
     val recurringDay: Int = 0,
-    val isTaxPrepayment: Boolean = false
+    val isTaxPrepayment: Boolean = false,
+    val vatAmount: Double = 0.0
 )

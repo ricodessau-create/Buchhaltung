@@ -1,1 +1,56 @@
-# Buchhaltung
+# Novus Ledger
+
+Native Android bookkeeping app for small businesses and self-employed users.
+
+## Current modules
+
+- Dashboard with monthly income, expenses and balance
+- Customer and invoice management, including due dates and reminders
+- Income and expense transactions
+- Monthly and yearly summaries
+- VAT overview and print/export
+- Company details and invoice settings
+
+## Technology
+
+- Kotlin and AndroidX
+- Material 3 components
+- Room database with explicit schema migrations
+- Kotlin Coroutines and Flow
+- Gradle 8.7 / JDK 17
+
+## Data and migration safety
+
+Business records are stored locally in the Room database `buchhaltung.db`.
+Database schema changes must use a versioned Room migration. Destructive migration
+fallback is intentionally disabled: if a migration is missing, the app must stop
+rather than silently delete financial records.
+
+The transaction model stores the gross amount separately from the explicitly
+entered VAT amount. Existing transactions migrate with a VAT amount of zero;
+historical VAT must not be guessed from the gross total.
+
+## Important tax notice
+
+Novus Ledger currently provides bookkeeping support and preliminary summaries.
+Its VAT and income/expense reports are not an ELSTER submission and do not replace
+a tax advisor or a review of the underlying receipts. Tax treatment depends on the
+business, accounting method and individual transaction. Verify every value before
+using it for tax filings.
+
+## Build
+
+Requirements: JDK 17 and Android SDK.
+
+```bash
+./gradlew assembleDebug
+```
+
+Release builds use the signing keystore and credentials supplied through the
+GitHub Actions secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`
+and `KEY_PASSWORD`.
+
+## CI
+
+GitHub Actions validates release APK and Android App Bundle builds on pushes to
+`main` and pull requests targeting `main`.

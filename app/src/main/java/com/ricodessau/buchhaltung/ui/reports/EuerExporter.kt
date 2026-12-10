@@ -2,6 +2,7 @@ package com.ricodessau.buchhaltung.ui.reports
 
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.transaction.Transaction
+import com.ricodessau.buchhaltung.ui.escapeHtml
 
 object EuerExporter {
 
@@ -48,8 +49,8 @@ object EuerExporter {
         periodLabel: String,
         company: CompanyPreferences
     ): String {
-        val companyName = company.name.ifEmpty { "Mein Unternehmen" }
-        val taxId = company.taxId
+        val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
+        val taxId = company.taxId.escapeHtml()
 
         val einnahmen = transactions.filter { it.type == "income" }
         val ausgaben  = transactions.filter { it.type == "expense" }
@@ -69,7 +70,7 @@ object EuerExporter {
 
         fun tabelleHtml(grouped: Map<String, Double>, total: Double, color: String): String {
             val rows = grouped.entries.joinToString("\n") { (cat, sum) ->
-                "<tr><td>$cat</td><td class=\"right\">${"%.2f".format(sum)} €</td></tr>"
+                "<tr><td>${cat.escapeHtml()}</td><td class=\"right\">${"%.2f".format(sum)} €</td></tr>"
             }
             return rows + "\n<tr class=\"total-row\"><td><strong>Gesamt</strong></td>" +
                 "<td class=\"right\" style=\"color:$color\"><strong>${"%.2f".format(total)} €</strong></td></tr>"
@@ -103,11 +104,11 @@ object EuerExporter {
           <div class="header">
             <div>
               <div class="company-name">$companyName</div>
-              <div style="font-size:12px;color:#6b7280;margin-top:4px;">Einnahmen-Überschuss-Rechnung (§ 4 Abs. 3 EStG)</div>
+              <div style="font-size:12px;color:#6b7280;margin-top:4px;">Einnahmen- und Ausgabenübersicht</div>
               ${if (taxId.isNotEmpty()) """<div style="font-size:11px;color:#6b7280;">St-Nr.: $taxId</div>""" else ""}
             </div>
             <div style="text-align:right;font-size:12px;color:#6b7280;">
-              <div style="font-size:14px;font-weight:bold;">$periodLabel</div>
+              <div style="font-size:14px;font-weight:bold;">${periodLabel.escapeHtml()}</div>
               <div>Erstellt: ${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.GERMAN).format(java.util.Date())}</div>
             </div>
           </div>
@@ -127,8 +128,8 @@ object EuerExporter {
             <div class="summary-row"><span>Summe Betriebsausgaben</span><span style="color:#DC2626">${"%.2f".format(totalAusgaben)} €</span></div>
             <div class="summary-row final"><span>$gewinnLabel</span><span>${"%.2f".format(gewinn)} €</span></div>
           </div>
-          <div class="footer">$companyName · EÜR $periodLabel${if (taxId.isNotEmpty()) " · St-Nr.: $taxId" else ""}</div>
-          <div class="disclaimer">Diese Aufstellung wurde mit Novus Ledger erstellt und dient als Grundlage für die steuerliche Erklärung. Bitte prüfen Sie die Angaben.</div>
+          <div class="footer">$companyName · Übersicht ${periodLabel.escapeHtml()}${if (taxId.isNotEmpty()) " · St-Nr.: $taxId" else ""}</div>
+          <div class="disclaimer">Diese vereinfachte Buchungsübersicht ist keine amtliche EÜR und keine Steuererklärung. Steuerliche Einordnung, Umsatzsteuer, Privatanteile und Belege müssen gesondert geprüft werden.</div>
         </div></body></html>
         """.trimIndent()
     }

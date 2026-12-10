@@ -27,7 +27,21 @@ class SettingsFragment : Fragment() {
 
         binding.inputCompanyName.setText(prefs.name)
         binding.inputStreet.setText(prefs.street)
-        binding.inputCity.setText(prefs.city)
+
+        // Older versions stored postal code and city together in one field.
+        val legacyCity = prefs.city.trim()
+        val legacyAddress = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(legacyCity)
+        binding.inputPostalCode.setText(
+            prefs.postalCode.ifBlank { legacyAddress?.groupValues?.get(1).orEmpty() }
+        )
+        binding.inputCity.setText(
+            if (prefs.postalCode.isBlank() && legacyAddress != null) {
+                legacyAddress.groupValues[2]
+            } else {
+                legacyCity
+            }
+        )
+
         binding.inputPhone.setText(prefs.phone)
         binding.inputCompanyEmail.setText(prefs.email)
         binding.inputTaxId.setText(prefs.taxId)
@@ -43,14 +57,15 @@ class SettingsFragment : Fragment() {
         }
 
         binding.btnSaveSettings.setOnClickListener {
-            prefs.name   = binding.inputCompanyName.text.toString().trim()
+            prefs.name = binding.inputCompanyName.text.toString().trim()
             prefs.street = binding.inputStreet.text.toString().trim()
-            prefs.city   = binding.inputCity.text.toString().trim()
-            prefs.phone  = binding.inputPhone.text.toString().trim()
-            prefs.email  = binding.inputCompanyEmail.text.toString().trim()
-            prefs.taxId  = binding.inputTaxId.text.toString().trim()
-            prefs.iban   = binding.inputIban.text.toString().trim()
-            prefs.bank   = binding.inputBank.text.toString().trim()
+            prefs.postalCode = binding.inputPostalCode.text.toString().trim()
+            prefs.city = binding.inputCity.text.toString().trim()
+            prefs.phone = binding.inputPhone.text.toString().trim()
+            prefs.email = binding.inputCompanyEmail.text.toString().trim()
+            prefs.taxId = binding.inputTaxId.text.toString().trim()
+            prefs.iban = binding.inputIban.text.toString().trim()
+            prefs.bank = binding.inputBank.text.toString().trim()
             Toast.makeText(requireContext(), "Firmendaten gespeichert ✓", Toast.LENGTH_SHORT).show()
         }
     }

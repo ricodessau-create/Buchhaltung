@@ -58,8 +58,10 @@ class DashboardFragment : Fragment() {
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.recentTransactions.collectLatest {
-                adapter.submitList(it)
+            viewModel.recentTransactions.collectLatest { transactions ->
+                adapter.submitList(transactions)
+                binding.textEmptyTransactions.visibility =
+                    if (transactions.isEmpty()) View.VISIBLE else View.GONE
             }
         }
     }
