@@ -77,12 +77,12 @@ class XRechnungUblGeneratorTest {
     fun refusesIncompleteBuyerAddressAndReference() {
         val invalid = sampleDocument().copy(
             buyerReference = "",
-            buyer = sampleDocument().buyer.copy(postalCode = "", email = "")
+            buyer = sampleDocument().buyer.copy(postalCode = "", city = "")
         )
         val errors = XRechnungUblGenerator.validate(invalid)
         assertTrue(errors.any { it.contains("Kundenreferenz") })
         assertTrue(errors.any { it.contains("Postleitzahl") })
-        assertTrue(errors.any { it.contains("E-Mail") })
+        assertTrue(errors.any { it.contains("Ort") })
     }
 
     @Test
