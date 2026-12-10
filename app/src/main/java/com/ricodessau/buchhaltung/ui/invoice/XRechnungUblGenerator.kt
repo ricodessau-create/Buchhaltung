@@ -102,7 +102,7 @@ object XRechnungUblGenerator {
         val taxGroups = document.lines.indices
             .groupBy { index ->
                 val category = category(document.lines[index].taxRate, document.showVat)
-                val rate = if (category == "E") BigDecimal.ZERO else document.lines[index].taxRate
+                val rate = if (category == "E") BigDecimal.ZERO else document.lines[index].taxRate.stripTrailingZeros()
                 category to rate
             }
             .map { (key, indices) ->
@@ -141,7 +141,9 @@ object XRechnungUblGenerator {
             append("</cac:Party></cac:AccountingSupplierParty>")
 
             append("<cac:AccountingCustomerParty><cac:Party>")
-            element("cbc:EndpointID", document.buyer.email, " schemeID=\"EM\"")
+            if (document.buyer.email.isNotBlank()) {
+                element("cbc:EndpointID", document.buyer.email, " schemeID=\"EM\"")
+            }
             appendParty(document.buyer, false)
             append("</cac:Party></cac:AccountingCustomerParty>")
 
@@ -174,7 +176,7 @@ object XRechnungUblGenerator {
                 element("cbc:ID", "VAT")
                 append("</cac:TaxScheme></cac:ClassifiedTaxCategory>")
                 append("</cac:Item><cac:Price>")
-                element("cbc:PriceAmount", amount(line.unitPrice), " currencyID=\"EUR\"")
+                element("cbc:PriceAmount", decimal(line.unitPrice), " currencyID=\"EUR\"")
                 append("</cac:Price></cac:InvoiceLine>")
             }
 
@@ -232,9 +234,11 @@ object XRechnungUblGenerator {
         append("<cac:PartyLegalEntity>")
         element("cbc:RegistrationName", party.name)
         append("</cac:PartyLegalEntity>")
-        append("<cac:Contact>")
-        element("cbc:ElectronicMail", party.email)
-        append("</cac:Contact>")
+        if (party.email.isNotBlank()) {
+            append("<cac:Contact>")
+            element("cbc:ElectronicMail", party.email)
+            append("</cac:Contact>")
+        }
     }
 
     private fun validateParty(label: String, party: XRechnungParty, errors: MutableList<String>) {
@@ -243,8 +247,11 @@ object XRechnungUblGenerator {
         if (party.postalCode.isBlank()) errors += "$label: Postleitzahl fehlt."
         if (party.city.isBlank()) errors += "$label: Ort fehlt."
         if (!Regex("^[A-Za-z]{2}$").matches(party.countryCode)) errors += "$label: ungültiger ISO-Ländercode."
-        if (party.email.isBlank() || !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(party.email)) {
-            errors += "$label: gültige E-Mail-Adresse fehlt."
+        if (party.email.isNotBlank() && !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(party.email)) {
+            errors += "$label: E-Mail-Adresse ist ungültig."
+        }
+        if (label == "Rechnungssteller" && party.email.isBlank()) {
+            errors += "$label: E-Mail-Adresse als elektronische Adresse fehlt."
         }
     }
 
