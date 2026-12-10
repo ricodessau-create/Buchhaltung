@@ -105,7 +105,11 @@ class InvoicesFragment : Fragment() {
             val selected = customerList.getOrNull(position) ?: return@setOnItemClickListener
             val address = listOf(selected.address, selected.city)
                 .filter { it.isNotEmpty() }.joinToString(", ")
-            binding.inputCustomerAddress.setText(address)
+            binding.inputCustomerAddress.setText(selected.address)
+            val oldCity = selected.city.trim()
+            val cityMatch = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(oldCity)
+            binding.inputCustomerPostalCode.setText(cityMatch?.groupValues?.get(1).orEmpty())
+            binding.inputCustomerCity.setText(cityMatch?.groupValues?.get(2) ?: oldCity)
             binding.inputCustomerEmail.setText(selected.email)
         }
 
@@ -326,6 +330,10 @@ class InvoicesFragment : Fragment() {
         binding.inputPaymentDate.setText(invoice.paymentDate)
         binding.inputCustomer.setText(invoice.customer)
         binding.inputCustomerAddress.setText(invoice.customerAddress)
+        binding.inputCustomerPostalCode.setText(invoice.customerPostalCode)
+        binding.inputCustomerCity.setText(invoice.customerCity)
+        binding.inputCustomerCountry.setText(invoice.customerCountry)
+        binding.inputBuyerReference.setText(invoice.buyerReference)
         binding.inputCustomerEmail.setText(invoice.customerEmail)
         binding.inputTax.setText("%.0f".format(invoice.taxRate))
 
@@ -364,6 +372,10 @@ class InvoicesFragment : Fragment() {
         val paymentDate     = binding.inputPaymentDate.text.toString().trim()
         val customer        = binding.inputCustomer.text.toString().trim()
         val customerAddress = binding.inputCustomerAddress.text.toString().trim()
+        val customerPostalCode = binding.inputCustomerPostalCode.text.toString().trim()
+        val customerCity = binding.inputCustomerCity.text.toString().trim()
+        val customerCountry = binding.inputCustomerCountry.text.toString().trim().uppercase()
+        val buyerReference = binding.inputBuyerReference.text.toString().trim()
         val customerEmail   = binding.inputCustomerEmail.text.toString().trim()
         val status          = (binding.inputStatus as AutoCompleteTextView).text.toString().trim()
         val items           = collectItems()
@@ -404,6 +416,10 @@ class InvoicesFragment : Fragment() {
                     paymentDate     = paymentDate,
                     customer        = customer,
                     customerAddress = customerAddress,
+                    customerPostalCode = customerPostalCode,
+                    customerCity = customerCity,
+                    customerCountry = customerCountry,
+                    buyerReference = buyerReference,
                     customerEmail   = customerEmail,
                     netAmount       = net,
                     taxRate         = avgTax,
@@ -423,6 +439,10 @@ class InvoicesFragment : Fragment() {
                     paymentDate     = paymentDate,
                     customer        = customer,
                     customerAddress = customerAddress,
+                    customerPostalCode = customerPostalCode,
+                    customerCity = customerCity,
+                    customerCountry = customerCountry,
+                    buyerReference = buyerReference,
                     customerEmail   = customerEmail,
                     netAmount       = net,
                     taxRate         = avgTax,
@@ -441,6 +461,7 @@ class InvoicesFragment : Fragment() {
                 customerRepository.add(Customer(
                     name    = customer,
                     address = customerAddress,
+                    city = listOf(customerPostalCode, customerCity).filter { it.isNotBlank() }.joinToString(" "),
                     email   = customerEmail
                 ))
             }
@@ -453,6 +474,10 @@ class InvoicesFragment : Fragment() {
         binding.inputPaymentDate.text?.clear()
         binding.inputCustomer.text?.clear()
         binding.inputCustomerAddress.text?.clear()
+        binding.inputCustomerPostalCode.text?.clear()
+        binding.inputCustomerCity.text?.clear()
+        binding.inputCustomerCountry.setText("DE")
+        binding.inputBuyerReference.text?.clear()
         binding.inputCustomerEmail.text?.clear()
         binding.inputTax.setText("19")
         (binding.inputStatus as AutoCompleteTextView).setText(statusOptionen[0], false)
