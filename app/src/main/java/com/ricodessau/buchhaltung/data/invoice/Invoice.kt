@@ -18,5 +18,9 @@ data class Invoice(
     val status: String,
     val items: String = "",
     val dueDate: String = "",
-    val reminderLevel: Int = 0
+    val reminderLevel: Int = 0,
+    val customerPostalCode: String = "",
+    val customerCity: String = "",
+    val customerCountry: String = "DE",
+    val buyerReference: String = ""
 )
