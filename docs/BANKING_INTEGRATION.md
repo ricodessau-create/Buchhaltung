@@ -2,17 +2,35 @@
 
 Status: architecture proposal for version 1.3.0. **No live bank connection is enabled by this document or by the Android version bump.** A production connection requires a contracted Open-Banking provider, provider credentials, a server deployment, privacy/legal review and end-to-end testing.
 
-## Product behaviour
+## Product behaviour and bank selection
 
-Novus Ledger should offer an optional feature named **Bankkonto verbinden** / **Automatischer Zahlungsabgleich**.
+Novus Ledger must not hard-code one bank or restrict the bank picker to a short, manually maintained list. The user must be able to choose their bank freely.
 
-1. The user starts the connection from Novus Ledger.
-2. The app opens the provider's hosted bank-authentication/consent flow (Custom Tab or provider-approved flow). Novus Ledger must never collect online-banking credentials, PINs, TANs or security answers.
-3. The provider redirects to a Novus Ledger backend callback. The backend validates the OAuth/consent state and stores provider tokens encrypted server-side.
-4. The backend fetches account transactions on the provider's permitted schedule and exposes only normalized transactions to the authenticated app user.
-5. The app matches transactions against open invoices and shows the match reason and confidence.
-6. Only a high-confidence, unambiguous match may be auto-assigned. Ambiguous, partial, split, cash, reversed or duplicate payments require user review.
-7. Users can disconnect the bank, revoke consent, request a sync and delete imported banking data.
+1. The user can enter or scan an IBAN. Normalize it by removing spaces and validate its country-specific length and checksum (MOD-97).
+2. Detect the IBAN country. For German IBANs, extract the eight-digit bank sort code (Bankleitzahl) from IBAN positions 5–12.
+3. Resolve the bank name and BIC using a maintained bank-directory dataset/API. Do not attempt to calculate a BIC from the IBAN. A bank may have multiple BICs, and mappings can change; show the resolved result and let the user correct or select it.
+4. Also provide a searchable, freely selectable bank directory as a fallback when IBAN recognition is incomplete or the user wants to choose manually. Do not make a provider's supported-bank list the only bank directory.
+5. After the user selects a bank, check whether the configured Open-Banking provider currently supports that institution and the requested account type/country. Clearly distinguish:
+   - bank identified in the directory;
+   - bank technically supported by the connected provider;
+   - connection currently available / temporarily unavailable.
+6. If the bank is not supported by the configured provider, explain this honestly and offer manual transaction import/reconciliation where available. Never show a false successful connection.
+7. Only then start the provider's hosted bank-authentication/consent flow (Custom Tab or provider-approved flow). Novus Ledger must never collect online-banking credentials, PINs, TANs or security answers.
+8. The provider redirects to a Novus Ledger backend callback. The backend validates the OAuth/consent state and stores provider tokens encrypted server-side.
+9. The backend fetches account transactions on the provider's permitted schedule and exposes only normalized transactions to the authenticated app user.
+10. The app matches transactions against open invoices and shows the match reason and confidence.
+11. Only a high-confidence, unambiguous match may be auto-assigned. Ambiguous, partial, split, cash, reversed or duplicate payments require user review.
+12. Users can disconnect the bank, revoke consent, request a sync and delete imported banking data.
+
+## Bank directory requirements
+
+- Use an authoritative, maintained bank directory for IBAN/BIC resolution; record its source, version and last update.
+- Support country-specific IBAN structures rather than assuming every IBAN contains a German BLZ.
+- Support multiple BICs/branches where the directory provides them.
+- Keep bank-directory recognition independent from Open-Banking provider coverage. The user can search/select a bank even if the current provider cannot connect to it.
+- Never infer provider support merely because an IBAN is valid or a BIC was found.
+- Handle mergers, renamed institutions, closed branches and stale directory entries gracefully.
+- Do not silently overwrite a user's manual bank selection with a later directory refresh.
 
 ## Security and privacy boundaries
 
@@ -54,14 +72,15 @@ Rules:
 
 Android:
 - BankConnectionRepository calls only the Novus Ledger backend.
-- BankConnection UI state: disconnected, connecting, connected, consent-expiring, error.
+- Bank selection/search and IBAN/BIC resolution use a bank-directory abstraction, not provider-specific UI.
+- BankConnection UI state: disconnected, identifying-bank, checking-availability, connecting, connected, consent-expiring, unsupported-bank, error.
 - BankTransaction local cache contains normalized minimal fields and provider transaction ID.
 - PaymentMatch stores proposed/confirmed invoice allocation.
 - WorkManager schedules a backend sync request only; it does not hold provider credentials.
 - A review screen lets users approve, reject or manually link suggestions.
 
 Backend (required; the current repository is an Android-only app):
-- authenticated API for starting a connection, listing connections, requesting sync, listing transactions/matches and disconnecting;
+- authenticated API for bank-directory search/resolution, starting a connection, listing connections, requesting sync, listing transactions/matches and disconnecting;
 - provider adapter interface so a second provider can be added without rewriting invoice logic;
 - provider callback/webhook endpoints with state/signature validation;
 - encrypted token vault and per-user tenant isolation;
@@ -69,13 +88,19 @@ Backend (required; the current repository is an Android-only app):
 - no public endpoint may expose provider tokens or raw authentication material.
 
 Provider integration:
-- Evaluate finAPI Access as an initial German-market candidate, especially B2X for business accounts. Confirm account coverage, update frequency, commercial terms, hosting/data residency, support, consent lifecycle and production onboarding directly with the provider before committing.
-- finAPI documents account and transaction retrieval, Web Form integration and background updates/webhooks. Its public pricing currently lists Access B2X base pricing and add-ons; separate PSD2 licensing costs can apply depending on the business/legal model. Therefore provider costs must be validated before promising this feature as included in a consumer subscription.
+- Evaluate providers against institution coverage for the user's selected bank, account types, countries, update frequency, commercial terms, hosting/data residency, support, consent lifecycle and production onboarding.
+- finAPI may be evaluated as one candidate, but it must not be assumed or presented as a prerequisite or exclusive provider. The user has no finAPI business contract.
 - Keep provider-specific DTOs behind an adapter; never let provider-specific fields leak into invoice domain logic.
+- Do not promise universal connectivity: a freely selectable bank directory is a product requirement, while actual account access remains subject to provider coverage and the bank's supported interfaces.
 
 ## Acceptance criteria before calling the feature production-ready
 
-- Successful connection and consent renewal in provider sandbox and production.
+- IBAN validation tests for valid/invalid checksums and country-specific formats.
+- German IBAN BLZ extraction tests, including leading zeroes.
+- Bank/BIC resolution tests for multiple BICs, unknown banks and stale directory data.
+- User can search/select a bank even when it is not in the provider's supported-institution list.
+- UI clearly distinguishes identified bank from connectable bank.
+- Successful connection and consent renewal in provider sandbox and production for each claimed supported institution.
 - No bank credentials or provider tokens on the Android device.
 - Correct transaction ownership isolation across two test users.
 - Duplicate sync/webhook delivery creates no duplicate transactions or allocations.
