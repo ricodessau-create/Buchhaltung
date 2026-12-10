@@ -17,6 +17,7 @@ import com.ricodessau.buchhaltung.ui.escapeHtml
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import org.json.JSONArray
 import java.io.File
+import java.math.BigDecimal
 
 class InvoicePreviewActivity : AppCompatActivity() {
 
@@ -32,6 +33,10 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val paymentDate     = intent.getStringExtra("invoice_payment_date")     ?: ""
         val customer        = intent.getStringExtra("invoice_customer")         ?: ""
         val customerAddress = intent.getStringExtra("invoice_customer_address") ?: ""
+        val customerPostalCode = intent.getStringExtra("invoice_customer_postal_code") ?: ""
+        val customerCity = intent.getStringExtra("invoice_customer_city") ?: ""
+        val customerCountry = intent.getStringExtra("invoice_customer_country") ?: "DE"
+        val buyerReference = intent.getStringExtra("invoice_buyer_reference") ?: ""
         val customerEmail   = intent.getStringExtra("invoice_customer_email")   ?: ""
         val net             = intent.getDoubleExtra("invoice_net",   0.0)
         val tax             = intent.getDoubleExtra("invoice_tax",  19.0)
@@ -64,6 +69,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
         findViewById<MaterialButton>(R.id.btnPrint).setOnClickListener { printInvoice(number) }
         findViewById<MaterialButton>(R.id.btnEmail).setOnClickListener { exportPdfAndShare(number) }
+        findViewById<MaterialButton>(R.id.btnEInvoice).setOnClickListener {
+            exportXRechnungAndShare(
+                number, date, dueDate, customer, customerAddress, customerPostalCode,
+                customerCity, customerCountry, customerEmail, buyerReference,
+                net, gross, itemsJson, company
+            )
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -223,6 +235,98 @@ class InvoicePreviewActivity : AppCompatActivity() {
           </div>
         </div></body></html>
         """.trimIndent()
+    }
+
+    private fun exportXRechnungAndShare(
+        number: String,
+        date: String,
+        dueDate: String,
+        customer: String,
+        customerStreet: String,
+        customerPostalCode: String,
+        customerCity: String,
+        customerCountry: String,
+        customerEmail: String,
+        buyerReference: String,
+        net: Double,
+        gross: Double,
+        itemsJson: String,
+        company: CompanyPreferences
+    ) {
+        try {
+            val oldSellerCity = company.city.trim()
+            val oldSellerAddress = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(oldSellerCity)
+            val sellerPostalCode = company.postalCode.ifBlank {
+                oldSellerAddress?.groupValues?.get(1).orEmpty()
+            }
+            val sellerCity = if (company.postalCode.isBlank() && oldSellerAddress != null) {
+                oldSellerAddress.groupValues[2]
+            } else oldSellerCity
+
+            val document = XRechnungDocument(
+                invoiceNumber = number,
+                issueDate = date,
+                dueDate = dueDate,
+                buyerReference = buyerReference,
+                seller = XRechnungParty(
+                    name = company.name,
+                    street = company.street,
+                    postalCode = sellerPostalCode,
+                    city = sellerCity,
+                    countryCode = company.countryCode,
+                    email = company.email,
+                    taxNumberOrVatId = company.taxId
+                ),
+                buyer = XRechnungParty(
+                    name = customer,
+                    street = customerStreet,
+                    postalCode = customerPostalCode,
+                    city = customerCity,
+                    countryCode = customerCountry,
+                    email = customerEmail
+                ),
+                lines = deserializeItems(itemsJson).map { item ->
+                    XRechnungLine(
+                        description = item.description,
+                        quantity = BigDecimal.valueOf(item.qty),
+                        unitPrice = BigDecimal.valueOf(item.unitPrice),
+                        taxRate = BigDecimal.valueOf(item.taxRate)
+                    )
+                },
+                showVat = company.showMwst,
+                iban = company.iban,
+                netAmount = BigDecimal.valueOf(net),
+                grossAmount = BigDecimal.valueOf(gross)
+            )
+
+            val errors = XRechnungUblGenerator.validate(document)
+            if (errors.isNotEmpty()) {
+                Toast.makeText(
+                    this,
+                    "E-Rechnung nicht erstellt:\\n" + errors.joinToString("\\n"),
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+
+            val xml = XRechnungUblGenerator.generate(document)
+            val safeName = number.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            val file = File(cacheDir, "XRechnung_$safeName.xml")
+            file.writeText(xml, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "application/xml"
+                putExtra(Intent.EXTRA_SUBJECT, "E-Rechnung $number (XRechnung)")
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }, "XRechnung versenden"))
+        } catch (error: Exception) {
+            Toast.makeText(
+                this,
+                "E-Rechnung konnte nicht erstellt werden: ${error.message ?: "Unbekannter Fehler"}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun printInvoice(number: String) {
