@@ -62,8 +62,8 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
         val html = generateInvoiceHtml(
             number, date, dueDate, paymentDate,
-            customer, customerAddress, customerEmail,
-            net, tax, gross, status, itemsJson, reminderLevel, company
+            customer, customerAddress, customerPostalCode, customerCity, customerCountry,
+            customerEmail, net, tax, gross, status, itemsJson, reminderLevel, company
         )
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
 
@@ -112,7 +112,8 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
     private fun generateInvoiceHtml(
         number: String, date: String, dueDate: String, paymentDate: String,
-        customer: String, customerAddress: String, customerEmail: String,
+        customer: String, customerAddress: String, customerPostalCode: String,
+        customerCity: String, customerCountry: String, customerEmail: String,
         net: Double, tax: Double, gross: Double, status: String,
         itemsJson: String, reminderLevel: Int,
         company: CompanyPreferences
@@ -124,7 +125,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
             else                     -> "#2563EB"
         }
         val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
-        val contactLine = listOf(company.street, company.city, company.phone, company.email)
+        val sellerPostalCity = listOf(company.postalCode, company.city)
+            .filter { it.isNotBlank() }.joinToString(" ")
+        val contactLine = listOf(company.street, sellerPostalCity, company.phone, company.email)
             .filter { it.isNotEmpty() }.joinToString(" · ").escapeHtml()
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
@@ -176,7 +179,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val customerBlock = buildString {
             append("""<div class="name">${customer.escapeHtml()}</div>""")
             if (customerAddress.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;margin-top:2px;">${customerAddress.escapeHtml()}</div>""")
-            if (customerEmail.isNotEmpty())   append("""<div style="font-size:12px;color:#6b7280;">${customerEmail.escapeHtml()}</div>""")
+            val buyerPostalCity = listOf(customerPostalCode, customerCity)
+                .filter { it.isNotBlank() }.joinToString(" ")
+            if (buyerPostalCity.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;">${buyerPostalCity.escapeHtml()}</div>""")
+            if (customerCountry.isNotBlank() && customerCountry != "DE") {
+                append("""<div style="font-size:12px;color:#6b7280;">${customerCountry.escapeHtml()}</div>""")
+            }
+            if (customerEmail.isNotEmpty()) append("""<div style="font-size:12px;color:#6b7280;">${customerEmail.escapeHtml()}</div>""")
         }
 
         return """
