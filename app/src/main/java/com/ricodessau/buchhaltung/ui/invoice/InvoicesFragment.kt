@@ -103,8 +103,6 @@ class InvoicesFragment : Fragment() {
 
         (binding.inputCustomer as AutoCompleteTextView).setOnItemClickListener { _, _, position, _ ->
             val selected = customerList.getOrNull(position) ?: return@setOnItemClickListener
-            val address = listOf(selected.address, selected.city)
-                .filter { it.isNotEmpty() }.joinToString(", ")
             binding.inputCustomerAddress.setText(selected.address)
             val oldCity = selected.city.trim()
             val cityMatch = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(oldCity)
