@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +27,7 @@ import com.ricodessau.buchhaltung.data.TransactionRepository
 import com.ricodessau.buchhaltung.data.recurring.RecurringRepository
 import com.ricodessau.buchhaltung.data.recurring.RecurringTemplate
 import com.ricodessau.buchhaltung.databinding.FragmentTransactionsBinding
+import com.ricodessau.buchhaltung.ui.FixedListAdapter
 import com.ricodessau.buchhaltung.ui.reports.TaxCategories
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -99,11 +99,8 @@ class TransactionsFragment : Fragment() {
             }
         }
 
-        val typeAdapter = ArrayAdapter(
-            requireContext(), android.R.layout.simple_dropdown_item_1line, listOf("Einnahme", "Ausgabe")
-        )
         (binding.inputType as AutoCompleteTextView).apply {
-            setAdapter(typeAdapter)
+            setAdapter(FixedListAdapter(requireContext(), listOf("Einnahme", "Ausgabe")))
             setText("Ausgabe", false)
             setOnClickListener { showDropDown() }
             setOnItemClickListener { _, _, _, _ -> updateCategoryDropdown() }
@@ -133,13 +130,18 @@ class TransactionsFragment : Fragment() {
         }
     }
 
-    private fun updateCategoryDropdown() {
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+        // Android hat Typ und Kategorie eben zurückgeholt; die Kategorienliste muss dazu passen.
+        updateCategoryDropdown(binding.inputCategory.text.toString())
+    }
+
+    private fun updateCategoryDropdown(selected: String = "") {
         val isIncome = (binding.inputType as AutoCompleteTextView).text.toString() == "Einnahme"
         val categories = if (isIncome) TaxCategories.INCOME else TaxCategories.EXPENSE
-        val categoryAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, categories)
         (binding.inputCategory as AutoCompleteTextView).apply {
-            setAdapter(categoryAdapter)
-            setText(categories.first(), false)
+            setAdapter(FixedListAdapter(requireContext(), categories))
+            setText(selected.takeIf { it in categories } ?: categories.first(), false)
         }
         // Kleinunternehmer dürfen keine Vorsteuer abziehen (§ 19 UStG).
         val canDeductVat = !isIncome && CompanyPreferences(requireContext()).showMwst
