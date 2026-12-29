@@ -31,6 +31,11 @@
         android:label="USt-VA" />
 
     <fragment
+        android:id="@+id/bankImportFragment"
+        android:name="com.ricodessau.buchhaltung.ui.bank.BankImportFragment"
+        android:label="Kontoauszug" />
+
+    <fragment
         android:id="@+id/settingsFragment"
         android:name="com.ricodessau.buchhaltung.ui.settings.SettingsFragment"
         android:label="Einstellungen" />

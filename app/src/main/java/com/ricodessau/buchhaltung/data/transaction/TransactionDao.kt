@@ -27,6 +27,12 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE invoiceId = :invoiceId")
     suspend fun deleteByInvoice(invoiceId: Int)
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE importKey = :importKey")
+    suspend fun countByImportKey(importKey: String): Int
+
+    @Query("UPDATE transactions SET importKey = :importKey WHERE invoiceId = :invoiceId")
+    suspend fun setImportKey(invoiceId: Int, importKey: String)
+
     @Insert
     suspend fun insertAll(transactions: List<Transaction>)
 

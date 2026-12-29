@@ -10,12 +10,14 @@ import com.ricodessau.buchhaltung.data.customer.Customer
 import com.ricodessau.buchhaltung.data.customer.CustomerDao
 import com.ricodessau.buchhaltung.data.invoice.Invoice
 import com.ricodessau.buchhaltung.data.invoice.InvoiceDao
+import com.ricodessau.buchhaltung.data.recurring.RecurringDao
+import com.ricodessau.buchhaltung.data.recurring.RecurringTemplate
 import com.ricodessau.buchhaltung.data.transaction.Transaction
 import com.ricodessau.buchhaltung.data.transaction.TransactionDao
 
 @Database(
-    entities = [Invoice::class, Transaction::class, Customer::class],
-    version = 6,
+    entities = [Invoice::class, Transaction::class, Customer::class, RecurringTemplate::class],
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -23,6 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun invoiceDao(): InvoiceDao
     abstract fun transactionDao(): TransactionDao
     abstract fun customerDao(): CustomerDao
+    abstract fun recurringDao(): RecurringDao
 
     companion object {
         @Volatile
@@ -93,6 +96,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN importKey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE transactions ADD COLUMN receiptPath TEXT NOT NULL DEFAULT ''")
+                // Früher nur vorgemerkte Buchungen werden bewusst keine Vorlagen: Sie wurden
+                // möglicherweise jeden Monat von Hand erfasst und kämen sonst doppelt.
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS recurring_templates (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        type TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        amount REAL NOT NULL,
+                        vatAmount REAL NOT NULL,
+                        isTaxPrepayment INTEGER NOT NULL,
+                        dayOfMonth INTEGER NOT NULL,
+                        lastMonth TEXT NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         fun get(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -100,7 +125,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "buchhaltung.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build()
                     .also { INSTANCE = it }
             }

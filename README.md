@@ -9,6 +9,11 @@ Native Android bookkeeping app for small businesses and self-employed users.
 - Income and expense transactions
 - Monthly and yearly summaries
 - VAT overview and print/export
+- Monthly recurring transactions, booked automatically
+- Bank statement import (CSV of common German banks, CAMT XML, ZIP) with category suggestions,
+  invoice matching and duplicate detection; nothing is booked without confirmation
+- Receipt photos with on-device text recognition, exportable per year as ZIP
+- Year-end checklist and reminder
 - Printable values for the official form "Anlage EÜR" (line and field numbers for 2025 and 2026)
   and a transfer sheet for the income tax return; submission itself happens in ELSTER
 - Company details and invoice settings

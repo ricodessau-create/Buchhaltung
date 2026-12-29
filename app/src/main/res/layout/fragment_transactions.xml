@@ -44,6 +44,28 @@
                     android:text="›" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBankImport"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Kontoauszug einlesen" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScanReceipt"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Beleg fotografieren" />
+
+            <TextView
+                android:id="@+id/textReceiptStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
@@ -139,8 +161,14 @@
                 android:id="@+id/checkboxRecurring"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Wiederkehrende Buchung vormerken"
+                android:text="Jeden Monat automatisch buchen"
                 android:layout_marginBottom="4dp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnManageRecurring"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Wiederkehrende Buchungen ansehen" />
             <CheckBox
                 android:id="@+id/checkboxTaxPrepayment"
                 android:layout_width="match_parent"

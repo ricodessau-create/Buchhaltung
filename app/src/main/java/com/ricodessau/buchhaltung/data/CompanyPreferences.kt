@@ -64,6 +64,15 @@ class CompanyPreferences(context: Context) {
         get() = prefs.getBoolean("showMwst", true)
         set(v) { prefs.edit().putBoolean("showMwst", v).apply() }
 
+    /** Letztes Jahr, dessen Abschluss als erledigt markiert ist. */
+    var closedYear: Int
+        get() = prefs.getInt("closedYear", 0)
+        set(v) { prefs.edit().putInt("closedYear", v).apply() }
+
+    var lastYearEndReminder: String
+        get() = prefs.getString("lastYearEndReminder", "") ?: ""
+        set(v) { prefs.edit().putString("lastYearEndReminder", v).apply() }
+
     var lastInvoiceNumber: Int
         get() = prefs.getInt("lastInvoiceNumber", 0)
         set(v) { prefs.edit().putInt("lastInvoiceNumber", v).apply() }

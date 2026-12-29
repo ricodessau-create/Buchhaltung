@@ -1,6 +1,8 @@
 package com.ricodessau.buchhaltung.ui.transaction
 
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,17 +10,29 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.ricodessau.buchhaltung.R
+import com.ricodessau.buchhaltung.automation.IsoDate
+import com.ricodessau.buchhaltung.automation.ReceiptScanner
+import com.ricodessau.buchhaltung.automation.ReceiptStore
+import com.ricodessau.buchhaltung.automation.RecurringPlanner
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.Transaction
 import com.ricodessau.buchhaltung.data.TransactionRepository
+import com.ricodessau.buchhaltung.data.recurring.RecurringRepository
+import com.ricodessau.buchhaltung.data.recurring.RecurringTemplate
 import com.ricodessau.buchhaltung.databinding.FragmentTransactionsBinding
 import com.ricodessau.buchhaltung.ui.reports.TaxCategories
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.*
 
 class TransactionsFragment : Fragment() {
@@ -27,6 +41,40 @@ class TransactionsFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var viewModel: TransactionsViewModel
     private lateinit var adapter: TransactionAdapter
+
+    /** Foto zur Buchung, die gerade erfasst wird. */
+    private var receiptName = ""
+    /** Ziel der laufenden Aufnahme; übersteht das Beenden der App durch die Kamera. */
+    private var pendingPhoto = ""
+
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val name = pendingPhoto
+        pendingPhoto = ""
+        if (saved) useReceipt(name) else ReceiptStore(requireContext()).delete(name)
+    }
+
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            val store = ReceiptStore(requireContext().applicationContext)
+            val name = store.newName()
+            lifecycleScope.launch {
+                if (withContext(Dispatchers.IO) { store.copyFrom(uri, name) }) useReceipt(name)
+                else context?.let { Toast.makeText(it, "Das Bild konnte nicht gelesen werden.", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        receiptName = savedInstanceState?.getString("receiptName").orEmpty()
+        pendingPhoto = savedInstanceState?.getString("pendingPhoto").orEmpty()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("receiptName", receiptName)
+        outState.putString("pendingPhoto", pendingPhoto)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -62,11 +110,18 @@ class TransactionsFragment : Fragment() {
         }
         updateCategoryDropdown()
 
-        adapter = TransactionAdapter { transaction -> viewModel.delete(transaction) }
+        adapter = TransactionAdapter { transaction ->
+            viewModel.delete(transaction)
+            ReceiptStore(requireContext()).delete(transaction.receiptPath)
+        }
         binding.recyclerTransactions.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerTransactions.adapter = adapter
 
         binding.btnAddTransaction.setOnClickListener { saveTransaction() }
+        binding.btnBankImport.setOnClickListener { findNavController().navigate(R.id.bankImportFragment) }
+        binding.btnScanReceipt.setOnClickListener { chooseReceiptSource() }
+        binding.btnManageRecurring.setOnClickListener { showRecurring() }
+        if (receiptName.isNotEmpty()) showReceiptStatus("Belegfoto ist angehängt.")
         binding.btnPrevMonth.setOnClickListener { viewModel.previousMonth() }
         binding.btnNextMonth.setOnClickListener { viewModel.nextMonth() }
 
@@ -147,9 +202,20 @@ class TransactionsFragment : Fragment() {
                 isRecurring = recurring,
                 recurringDay = if (recurring) recurringDay else 0,
                 isTaxPrepayment = taxPrepayment,
-                vatAmount = deductibleVat
+                vatAmount = deductibleVat,
+                receiptPath = receiptName
             )
         )
+        receiptName = ""
+        binding.textReceiptStatus.visibility = View.GONE
+        if (recurring) {
+            addRecurring(
+                RecurringTemplate(
+                    type = type, category = category, description = description, amount = amount, vatAmount = deductibleVat,
+                    isTaxPrepayment = taxPrepayment, dayOfMonth = recurringDay, lastMonth = date.take(7)
+                )
+            )
+        }
 
         binding.inputDate.text?.clear()
         binding.inputDescription.text?.clear()
@@ -159,6 +225,112 @@ class TransactionsFragment : Fragment() {
         binding.checkboxRecurring.isChecked = false
         binding.checkboxTaxPrepayment.isChecked = false
         Toast.makeText(requireContext(), "Buchung gespeichert.", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------- Belegfoto
+
+    private fun chooseReceiptSource() {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Beleg hinzufügen")
+            .setItems(arrayOf("Foto aufnehmen", "Bild auswählen")) { _, which ->
+                if (which == 0) startCamera() else pickPhoto.launch("image/*")
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun startCamera() {
+        val store = ReceiptStore(requireContext())
+        pendingPhoto = store.newName()
+        try {
+            takePhoto.launch(store.uri(pendingPhoto))
+        } catch (e: ActivityNotFoundException) {
+            pendingPhoto = ""
+            Toast.makeText(requireContext(), "Auf diesem Gerät wurde keine Kamera-App gefunden.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun useReceipt(name: String) {
+        val appContext = requireContext().applicationContext
+        val store = ReceiptStore(appContext)
+        store.delete(receiptName)
+        receiptName = name
+        lifecycleScope.launch {
+            showReceiptStatus("Beleg wird gelesen …")
+            val data = ReceiptScanner.scan(appContext, store.uri(name))
+            if (_binding == null || receiptName != name) return@launch
+            (binding.inputType as AutoCompleteTextView).let {
+                if (it.text.toString() != "Ausgabe") {
+                    it.setText("Ausgabe", false)
+                    updateCategoryDropdown()
+                }
+            }
+            data?.date?.let { binding.inputDate.setText(it) }
+            data?.amount?.let { binding.inputAmount.setText(it.toPlainString()) }
+            if (!data?.merchant.isNullOrEmpty()) binding.inputDescription.setText(data?.merchant)
+            val missing = listOfNotNull("Datum".takeIf { data?.date == null }, "Betrag".takeIf { data?.amount == null })
+            showReceiptStatus(
+                if (missing.isEmpty()) "Beleg angehängt. Bitte Datum, Betrag und Kategorie prüfen."
+                else "Beleg angehängt. Nicht erkannt: ${missing.joinToString(" und ")}. Bitte selbst eintragen."
+            )
+        }
+    }
+
+    private fun showReceiptStatus(text: String) {
+        val view = _binding?.textReceiptStatus ?: return
+        view.text = text
+        view.visibility = View.VISIBLE
+    }
+
+    // ---------- Wiederkehrende Buchungen
+
+    private fun addRecurring(template: RecurringTemplate) {
+        val missed = RecurringPlanner.dueDates(template, IsoDate.today())
+        if (missed.isEmpty()) {
+            saveRecurring(template)
+            return
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Vergangene Monate nachbuchen?")
+            .setMessage("Seit ${template.lastMonth} wären ${missed.size} weitere Buchung(en) fällig gewesen. Wähle „Nein“, wenn du sie schon erfasst hast.")
+            .setPositiveButton("Ja, nachbuchen") { _, _ -> saveRecurring(template) }
+            .setNegativeButton("Nein") { _, _ -> saveRecurring(template.copy(lastMonth = missed.last().take(7))) }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun saveRecurring(template: RecurringTemplate) {
+        val repository = RecurringRepository(AppDatabase.get(requireContext()))
+        lifecycleScope.launch {
+            repository.add(template)
+            repository.bookDue(IsoDate.today())
+        }
+    }
+
+    private fun showRecurring() {
+        val repository = RecurringRepository(AppDatabase.get(requireContext()))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val templates = repository.getAll()
+            val dialog = AlertDialog.Builder(requireContext()).setTitle("Wiederkehrende Buchungen").setNegativeButton("Schließen", null)
+            if (templates.isEmpty()) {
+                dialog.setMessage("Noch keine. Setze beim Erfassen einer Buchung den Haken „Jeden Monat automatisch buchen“.")
+            } else {
+                val labels = templates.map {
+                    "${it.dayOfMonth}. des Monats: ${"%.2f".format(it.amount)} €, ${it.description.ifEmpty { it.category }}"
+                }
+                dialog.setItems(labels.toTypedArray()) { _, which -> confirmStop(repository, templates[which]) }
+            }
+            dialog.show()
+        }
+    }
+
+    private fun confirmStop(repository: RecurringRepository, template: RecurringTemplate) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Nicht mehr automatisch buchen?")
+            .setMessage("Vorhandene Buchungen bleiben erhalten.")
+            .setPositiveButton("Beenden") { _, _ -> lifecycleScope.launch { repository.stop(template) } }
+            .setNegativeButton("Abbrechen", null)
+            .show()
     }
 
     override fun onDestroyView() {

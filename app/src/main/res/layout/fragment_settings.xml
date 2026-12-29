@@ -152,6 +152,14 @@
                     android:layout_marginBottom="8dp"
                     android:text="Ich bin Freiberufler (Anlage S statt Anlage G)" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnNotifications"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Erinnerung an den Jahresabschluss erlauben"
+                    android:visibility="gone" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

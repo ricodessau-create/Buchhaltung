@@ -1,10 +1,15 @@
 package com.ricodessau.buchhaltung.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.databinding.FragmentSettingsBinding
@@ -13,6 +18,13 @@ class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
+
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) _binding?.btnNotifications?.visibility = View.GONE
+        else context?.let {
+            Toast.makeText(it, "Nicht erlaubt. Du kannst es in den Android-Einstellungen der App ändern.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -50,6 +62,15 @@ class SettingsFragment : Fragment() {
         binding.checkboxFreelancer.isChecked = prefs.isFreelancer
         binding.inputIban.setText(prefs.iban)
         binding.inputBank.setText(prefs.bank)
+
+        // Erst ab Android 13 müssen Benachrichtigungen erlaubt werden.
+        val needsPermission = Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+            requireContext(), Manifest.permission.POST_NOTIFICATIONS
+        ) != PackageManager.PERMISSION_GRANTED
+        binding.btnNotifications.visibility = if (needsPermission) View.VISIBLE else View.GONE
+        binding.btnNotifications.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
 
         binding.switchMwst.isChecked = prefs.showMwst
         updateMwstStatusText(prefs.showMwst)

@@ -15,15 +15,18 @@ import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.ricodessau.buchhaltung.automation.ReceiptStore
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.transaction.Transaction
 import com.ricodessau.buchhaltung.databinding.FragmentReportsBinding
 import com.ricodessau.buchhaltung.ui.transaction.TransactionAdapter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.io.File
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.Calendar
 
 class ReportsFragment : Fragment() {
@@ -110,20 +113,50 @@ class ReportsFragment : Fragment() {
 
     private fun chooseTaxDocument() {
         AlertDialog.Builder(requireContext())
-            .setTitle("Was möchtest du drucken?")
-            .setItems(arrayOf("Anlage EÜR", "Steuererklärung")) { _, which -> chooseTaxYear(taxReturn = which == 1) }
+            .setTitle("Jahresabschluss")
+            .setItems(arrayOf("Prüfen, was noch fehlt", "Anlage EÜR drucken", "Steuererklärung drucken", "Belegfotos als ZIP teilen")) { _, which ->
+                chooseTaxYear { year ->
+                    when (which) {
+                        0 -> viewLifecycleOwner.lifecycleScope.launch { YearEndDialog.show(requireContext(), year) }
+                        1 -> printTaxDocument(year, taxReturn = false)
+                        2 -> printTaxDocument(year, taxReturn = true)
+                        else -> shareReceipts(year)
+                    }
+                }
+            }
             .setNegativeButton("Abbrechen", null)
             .show()
     }
 
-    private fun chooseTaxYear(taxReturn: Boolean) {
+    private fun chooseTaxYear(action: (Int) -> Unit) {
         val thisYear = Calendar.getInstance().get(Calendar.YEAR)
         val years = (thisYear downTo thisYear - 3).map { it.toString() }.toTypedArray()
         AlertDialog.Builder(requireContext())
             .setTitle("Für welches Jahr?")
-            .setItems(years) { _, which -> printTaxDocument(years[which].toInt(), taxReturn) }
+            .setItems(years) { _, which -> action(years[which].toInt()) }
             .setNegativeButton("Abbrechen", null)
             .show()
+    }
+
+    private fun shareReceipts(year: Int) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val transactions = viewModel.loadYear(year.toString())
+            val store = ReceiptStore(requireContext().applicationContext)
+            val zip = withContext(Dispatchers.IO) {
+                try { store.zip(transactions, "Belege_$year.zip") } catch (e: IOException) { null }
+            }
+            if (zip == null) {
+                Toast.makeText(requireContext(), "Für $year gibt es keine Belegfotos zum Teilen.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val uri = FileProvider.getUriForFile(requireContext(), "${requireContext().packageName}.fileprovider", zip)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/zip"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, "Belege $year teilen"))
+        }
     }
 
     private fun printTaxDocument(year: Int, taxReturn: Boolean) {
