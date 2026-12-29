@@ -3,6 +3,7 @@ package com.ricodessau.buchhaltung.ui.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ricodessau.buchhaltung.data.transaction.TransactionDao
+import com.ricodessau.buchhaltung.ui.reports.EuerCalculator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import java.text.SimpleDateFormat
@@ -25,12 +26,14 @@ class DashboardViewModel(private val dao: TransactionDao) : ViewModel() {
         .flatMapLatest { ym -> dao.getByMonth(ym) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val income: StateFlow<Double> = monthTransactions
-        .map { list -> list.filter { it.type == "income" }.sumOf { it.amount } }
+    private val summary = monthTransactions.map(EuerCalculator::summarize)
+
+    val income: StateFlow<Double> = summary
+        .map { it.income }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0.0)
 
-    val expense: StateFlow<Double> = monthTransactions
-        .map { list -> list.filter { it.type == "expense" }.sumOf { it.amount } }
+    val expense: StateFlow<Double> = summary
+        .map { it.expense }
         .stateIn(viewModelScope, SharingStarted.Lazily, 0.0)
 
     val balance: StateFlow<Double> = combine(income, expense) { inc, exp -> inc - exp }

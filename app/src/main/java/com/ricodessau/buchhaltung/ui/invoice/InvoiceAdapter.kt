@@ -3,7 +3,7 @@ package com.ricodessau.buchhaltung.ui.invoice
 import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -16,6 +16,7 @@ class InvoiceAdapter(
     private val onEdit:           (Invoice) -> Unit,
     private val onDelete:         (Invoice) -> Unit,
     private val onMarkPaid:       (Invoice, String) -> Unit,
+    private val onBookPaid:       (Invoice) -> Unit,
     private val onUpdateReminder: (Invoice, Int) -> Unit
 ) : ListAdapter<Invoice, InvoiceAdapter.InvoiceViewHolder>(Diff) {
 
@@ -53,7 +54,7 @@ class InvoiceAdapter(
                 item.status.lowercase() in listOf("storniert", "cancelled") ->
                     binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.expense_red)
                 else ->
-                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.md_theme_primary)
+                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.blue)
             }
             binding.textStatus.setTextColor(statusColor)
 
@@ -62,6 +63,8 @@ class InvoiceAdapter(
                 val intent = Intent(context, InvoicePreviewActivity::class.java).apply {
                     putExtra("invoice_number",           item.number)
                     putExtra("invoice_date",             item.date)
+                    putExtra("invoice_delivery_date",    item.deliveryDate)
+                    putExtra("invoice_show_vat",         item.showVat)
                     putExtra("invoice_due_date",         item.dueDate)
                     putExtra("invoice_payment_date",     item.paymentDate)
                     putExtra("invoice_customer",         item.customer)
@@ -72,7 +75,6 @@ class InvoiceAdapter(
                     putExtra("invoice_buyer_reference", item.buyerReference)
                     putExtra("invoice_customer_email",   item.customerEmail)
                     putExtra("invoice_net",              item.netAmount)
-                    putExtra("invoice_tax",              item.taxRate)
                     putExtra("invoice_gross",            item.grossAmount)
                     putExtra("invoice_status",           item.status)
                     putExtra("invoice_items",            item.items)
@@ -91,26 +93,34 @@ class InvoiceAdapter(
                     if (item.reminderLevel == 0) actions.add("📬  Als 1. Mahnung markieren")
                     if (item.reminderLevel >= 1) actions.add("📬  Als 2. Mahnung markieren")
                 }
-                AlertDialog.Builder(binding.root.context)
+                if (isPaid) actions.add("📒  Als Einnahme buchen")
+                MaterialAlertDialogBuilder(binding.root.context)
                     .setTitle("Rechnung ${item.number}")
                     .setItems(actions.toTypedArray()) { _, which ->
                         when (actions[which]) {
                             "✏️  Bearbeiten"              -> onEdit(item)
                             "🗑️  Löschen"                 ->
-                                AlertDialog.Builder(binding.root.context)
+                                MaterialAlertDialogBuilder(binding.root.context)
                                     .setTitle("Rechnung löschen?")
                                     .setMessage("Rechnung ${item.number} wirklich löschen?")
                                     .setPositiveButton("Löschen") { _, _ -> onDelete(item) }
                                     .setNegativeButton("Abbrechen", null)
                                     .show()
                             "💶  Als bezahlt markieren" ->
-                                AlertDialog.Builder(binding.root.context)
+                                MaterialAlertDialogBuilder(binding.root.context)
                                     .setTitle("Rechnung als bezahlt markieren?")
-                                    .setMessage("Rechnung ${item.number} wird mit dem heutigen Datum als bezahlt gespeichert.")
+                                    .setMessage("Rechnung ${item.number} wird mit dem heutigen Datum als bezahlt gespeichert und automatisch als Einnahme gebucht.")
                                     .setPositiveButton("Als bezahlt markieren") { _, _ ->
                                         val paymentDate = SimpleDateFormat("yyyy-MM-dd", Locale.GERMAN).format(Date())
                                         onMarkPaid(item, paymentDate)
                                     }
+                                    .setNegativeButton("Abbrechen", null)
+                                    .show()
+                            "📒  Als Einnahme buchen" ->
+                                MaterialAlertDialogBuilder(binding.root.context)
+                                    .setTitle("Rechnung als Einnahme buchen?")
+                                    .setMessage("Nur nötig, wenn du die Zahlung von Rechnung ${item.number} nicht schon selbst als Einnahme erfasst hast. Sonst zählt sie doppelt.")
+                                    .setPositiveButton("Buchen") { _, _ -> onBookPaid(item) }
                                     .setNegativeButton("Abbrechen", null)
                                     .show()
                             "📬  Als 1. Mahnung markieren" -> onUpdateReminder(item, 1)

@@ -6,32 +6,6 @@ import com.ricodessau.buchhaltung.ui.escapeHtml
 
 object EuerExporter {
 
-    val EINNAHMEN_KATEGORIEN = listOf(
-        "Betriebseinnahmen",
-        "Umsatzsteuer (vereinnahmt)",
-        "Sonstige Einnahmen",
-        "Privateinlagen"
-    )
-
-    val AUSGABEN_KATEGORIEN = listOf(
-        "Wareneinkauf",
-        "Personalkosten",
-        "Miete & Pacht",
-        "Bürobedarf",
-        "Telefon & Internet",
-        "Fahrtkosten / Kfz",
-        "Reisekosten",
-        "Werbekosten",
-        "Versicherungen",
-        "Buchführungskosten",
-        "Abschreibungen (AfA)",
-        "Zinsen & Bankgebühren",
-        "Vorsteuer (gezahlt)",
-        "Einkommensteuer-Vorauszahlung",
-        "Sonstige Ausgaben",
-        "Privatentnahmen"
-    )
-
     fun generateMonthHtml(
         transactions: List<Transaction>,
         displayMonth: String,
@@ -52,20 +26,24 @@ object EuerExporter {
         val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
         val taxId = company.taxId.escapeHtml()
 
-        val einnahmen = transactions.filter { it.type == "income" }
-        val ausgaben  = transactions.filter { it.type == "expense" }
+        val summary        = EuerCalculator.summarize(transactions)
+        val einnahmen      = summary.businessIncome
+        val ausgaben       = summary.businessExpenses
+        val totalEinnahmen = summary.income
+        val totalAusgaben  = summary.expense
+        val gewinn         = summary.profit
 
-        val totalEinnahmen = einnahmen.sumOf { it.amount }
-        val totalAusgaben  = ausgaben.sumOf { it.amount }
-        val gewinn         = totalEinnahmen - totalAusgaben
-
-        val steuerVorauszahlungen = ausgaben
-            .filter { it.isTaxPrepayment }
-            .sumOf { it.amount }
+        val nichtBetrieblich = listOf(
+            "Privateinlagen" to summary.privateDeposits,
+            "Privatentnahmen" to summary.privateWithdrawals,
+            "Einkommensteuer-Vorauszahlungen" to summary.incomeTaxPrepayments
+        ).filter { it.second > 0 }
 
         fun gruppieren(list: List<Transaction>): Map<String, Double> =
             list.groupBy { it.category }
-                .mapValues { (_, v) -> v.sumOf { it.amount } }
+                .mapValues { (_, v) ->
+                    v.sumOf { if (it.type == "expense") EuerCalculator.deductible(it) else it.amount }
+                }
                 .toSortedMap()
 
         fun tabelleHtml(grouped: Map<String, Double>, total: Double, color: String): String {
@@ -84,11 +62,11 @@ object EuerExporter {
         <style>
           body{margin:0;padding:0;background:#e0e0e0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1a1a1a}
           .page{width:794px;min-height:1123px;background:#fff;margin:24px auto;padding:60px 64px;box-sizing:border-box}
-          .header{display:flex;justify-content:space-between;margin-bottom:32px;border-bottom:2px solid #2563EB;padding-bottom:16px}
-          .company-name{font-size:20px;font-weight:bold;color:#2563EB}
-          h2{font-size:16px;color:#2563EB;margin:24px 0 8px 0}
+          .header{display:flex;justify-content:space-between;margin-bottom:32px;border-bottom:2px solid #4C5BD4;padding-bottom:16px}
+          .company-name{font-size:20px;font-weight:bold;color:#4C5BD4}
+          h2{font-size:16px;color:#4C5BD4;margin:24px 0 8px 0}
           table{width:100%;border-collapse:collapse;margin-bottom:16px}
-          th{background:#2563EB;color:#fff;padding:8px 12px;text-align:left;font-size:12px}
+          th{background:#4C5BD4;color:#fff;padding:8px 12px;text-align:left;font-size:12px}
           th.right{text-align:right}
           td{padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:13px}
           td.right{text-align:right}
@@ -118,10 +96,10 @@ object EuerExporter {
           <h2>Betriebsausgaben</h2>
           <table><thead><tr><th>Kategorie</th><th class="right">Betrag</th></tr></thead>
           <tbody>${tabelleHtml(gruppieren(ausgaben), totalAusgaben, "#DC2626")}</tbody></table>
-          ${if (steuerVorauszahlungen > 0) """
+          ${if (nichtBetrieblich.isNotEmpty()) """
           <div class="highlight-box">
-            💡 Enthält <strong>${"%.2f".format(steuerVorauszahlungen)} € Einkommensteuer-Vorauszahlungen</strong>
-            (nicht betrieblich abzugsfähig – nur zur Information ausgewiesen)
+            <strong>Nicht im Ergebnis enthalten</strong> (privat bzw. nicht betrieblich abzugsfähig):<br>
+            ${nichtBetrieblich.joinToString("<br>") { (name, sum) -> "$name: ${"%.2f".format(sum)} €" }}
           </div>""" else ""}
           <div class="summary-box">
             <div class="summary-row"><span>Summe Betriebseinnahmen</span><span style="color:#16A34A">${"%.2f".format(totalEinnahmen)} €</span></div>

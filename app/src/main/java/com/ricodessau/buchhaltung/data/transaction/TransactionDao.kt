@@ -21,6 +21,21 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE isTaxPrepayment = 1 AND date LIKE :year || '%'")
     fun getTaxPrepayments(year: String): Flow<List<Transaction>>
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE invoiceId = :invoiceId")
+    suspend fun countByInvoice(invoiceId: Int): Int
+
+    @Query("DELETE FROM transactions WHERE invoiceId = :invoiceId")
+    suspend fun deleteByInvoice(invoiceId: Int)
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE importKey = :importKey")
+    suspend fun countByImportKey(importKey: String): Int
+
+    @Query("UPDATE transactions SET importKey = :importKey WHERE invoiceId = :invoiceId")
+    suspend fun setImportKey(invoiceId: Int, importKey: String)
+
+    @Insert
+    suspend fun insertAll(transactions: List<Transaction>)
+
     @Insert
     suspend fun insert(transaction: Transaction)
 

@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/md_theme_background">
+    android:background="@color/bg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,11 +16,12 @@
             android:id="@+id/textOverdueBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#FEFCE8"
+            android:background="@drawable/bg_notice"
             android:padding="12dp"
-            android:layout_marginHorizontal="16dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
             android:layout_marginTop="12dp"
-            android:textColor="#92400E"
+            android:textColor="@color/warning_text"
             android:textStyle="bold"
             android:textSize="13sp"
             android:visibility="gone" />
@@ -28,9 +29,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="16dp"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="2dp">
+            android:layout_margin="16dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -51,7 +50,7 @@
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
                         android:hint="Rechnungs-Nr."
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                        style="@style/Widget.RicoDessau.Field">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/inputNumber"
                             android:layout_width="match_parent"
@@ -63,7 +62,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:hint="Datum"
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                        style="@style/Widget.RicoDessau.Field">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/inputDate"
                             android:layout_width="match_parent"
@@ -85,7 +84,7 @@
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
                         android:hint="Fällig am"
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                        style="@style/Widget.RicoDessau.Field">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/inputDueDate"
                             android:layout_width="match_parent"
@@ -97,7 +96,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:hint="Bezahlt am"
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                        style="@style/Widget.RicoDessau.Field">
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/inputPaymentDate"
                             android:layout_width="match_parent"
@@ -106,13 +105,26 @@
 
                 </LinearLayout>
 
+                <!-- Liefer-/Leistungsdatum -->
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:hint="Liefer-/Leistungsdatum"
+                    style="@style/Widget.RicoDessau.Field">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/inputDeliveryDate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </com.google.android.material.textfield.TextInputLayout>
+
                 <!-- Kunde -->
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="Kunde"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
+                    style="@style/Widget.RicoDessau.Dropdown">
                     <AutoCompleteTextView
                         android:id="@+id/inputCustomer"
                         android:layout_width="match_parent"
@@ -126,7 +138,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="Straße &amp; Hausnummer"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputCustomerAddress"
                         android:layout_width="match_parent"
@@ -138,7 +150,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="Postleitzahl"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputCustomerPostalCode"
                         android:layout_width="match_parent"
@@ -150,7 +162,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="Ort"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputCustomerCity"
                         android:layout_width="match_parent"
@@ -162,7 +174,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="Land (ISO-Code, z. B. DE)"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputCustomerCountry"
                         android:layout_width="match_parent"
@@ -177,7 +189,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="Kundenreferenz / Leitweg-ID (für E-Rechnung)"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputBuyerReference"
                         android:layout_width="match_parent"
@@ -190,7 +202,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="E-Mail"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputCustomerEmail"
                         android:layout_width="match_parent"
@@ -205,7 +217,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:hint="MwSt (%)"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+                    style="@style/Widget.RicoDessau.Field">
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputTax"
                         android:layout_width="match_parent"
@@ -221,7 +233,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
                     android:hint="Status"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
+                    style="@style/Widget.RicoDessau.Dropdown">
                     <AutoCompleteTextView
                         android:id="@+id/inputStatus"
                         android:layout_width="match_parent"
@@ -251,7 +263,7 @@
                     android:layout_height="wrap_content"
                     android:text="+ Position hinzufügen"
                     android:layout_marginTop="4dp"
-                    style="@style/Widget.MaterialComponents.Button.TextButton" />
+                    style="@style/Widget.RicoDessau.Button.Text" />
 
                 <TextView
                     android:id="@+id/textNetTotal"
@@ -265,6 +277,7 @@
                     android:layout_marginBottom="12dp" />
 
                 <com.google.android.material.button.MaterialButton
+                    style="@style/Widget.RicoDessau.Button"
                     android:id="@+id/btnAddInvoice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -277,7 +290,7 @@
                     android:layout_marginTop="4dp"
                     android:text="Bearbeitung abbrechen"
                     android:visibility="gone"
-                    style="@style/Widget.MaterialComponents.Button.TextButton" />
+                    style="@style/Widget.RicoDessau.Button.Text" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -286,7 +299,8 @@
             android:id="@+id/recyclerInvoices"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
             android:clipToPadding="false"
             android:paddingBottom="16dp"
             android:nestedScrollingEnabled="false" />
