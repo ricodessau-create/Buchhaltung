@@ -1,8 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RicoDessau-Familie: Farben des Andromeda-Browsers -->
 <resources>
-    <color name="md_theme_primary">#2563EB</color>
-    <color name="md_theme_primaryContainer">#DBEAFE</color>
-    <color name="md_theme_background">#F3F4F6</color>
-    <color name="md_theme_onPrimary">#FFFFFF</color>
-    <color name="income_green">#16A34A</color>
-    <color name="expense_red">#DC2626</color>
+    <color name="bg">#080B18</color>
+    <color name="bar">#090D1C</color>
+    <color name="panel">#101528</color>
+    <color name="raised">#151D35</color>
+    <color name="line">#2191A1DC</color>
+    <!-- Rahmen von Eingabefeldern, kräftiger als line, damit Felder erkennbar bleiben -->
+    <color name="field_line">#5A678F</color>
+
+    <color name="text">#EEF1FF</color>
+    <color name="text_muted">#818BA9</color>
+    <color name="text_brand">#A77CFF</color>
+
+    <color name="purple">#A855F7</color>
+    <color name="blue">#39A9FF</color>
+    <color name="cyan">#45E1FF</color>
+    <color name="on_accent">#06101F</color>
+    <color name="nav_indicator">#33A855F7</color>
+    <color name="ripple">#33FFFFFF</color>
+
+    <!-- Verlauf der Hauptknöpfe; das blaue Ende ist für lesbare weiße Schrift leicht abgedunkelt -->
+    <color name="gradient_start">#7548D9</color>
+    <color name="gradient_end">#2F73D6</color>
+
+    <color name="income_green">#3DDC97</color>
+    <color name="expense_red">#FF7385</color>
+    <color name="warning_text">#E6C07B</color>
+    <color name="warning_bg">#231D1F</color>
+    <color name="error_text">#FF8A99</color>
+    <color name="error_bg">#2A1524</color>
 </resources>

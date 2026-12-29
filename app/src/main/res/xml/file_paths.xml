@@ -2,4 +2,6 @@
 <paths>
     <!-- Cache-Verzeichnis für temporäre PDF-Exporte -->
     <cache-path name="pdfs" path="." />
+    <!-- Belegfotos -->
+    <files-path name="receipts" path="receipts/" />
 </paths>

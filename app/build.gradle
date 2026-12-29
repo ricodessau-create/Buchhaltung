@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace "com.ricodessau.buchhaltung"
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.ricodessau.buchhaltung"
         minSdk 24
-        targetSdk 35
-        versionCode 3
-        versionName "1.2"
+        targetSdk 36
+        versionCode 5
+        versionName "1.3.0"
     }
 
     compileOptions {
@@ -21,13 +21,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures {
-        viewBinding true
-    }
+    buildFeatures { viewBinding true }
 
     signingConfigs {
         release {
@@ -48,9 +44,7 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(17)
-}
+kotlin { jvmToolchain(17) }
 
 kapt {
     javacOptions {
@@ -69,16 +63,20 @@ dependencies {
     implementation "androidx.appcompat:appcompat:1.7.0"
     implementation "androidx.constraintlayout:constraintlayout:2.1.4"
     implementation "androidx.recyclerview:recyclerview:1.3.2"
-
     implementation "androidx.room:room-runtime:$roomVersion"
     implementation "androidx.room:room-ktx:$roomVersion"
     kapt "androidx.room:room-compiler:$roomVersion"
-
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion"
     implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:$lifecycleVersion"
     implementation "androidx.navigation:navigation-fragment-ktx:$navVersion"
     implementation "androidx.navigation:navigation-ui-ktx:$navVersion"
-
     implementation "com.google.android.material:material:$materialVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+
+    // Hintergrundaufgabe für wiederkehrende Buchungen und die Jahreserinnerung
+    implementation "androidx.work:work-runtime-ktx:2.9.1"
+    // Texterkennung für Belege; das Modell ist in der App enthalten
+    implementation "com.google.mlkit:text-recognition:16.0.1"
+
+    testImplementation "junit:junit:4.13.2"
 }

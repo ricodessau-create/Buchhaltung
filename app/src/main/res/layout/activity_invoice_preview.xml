@@ -4,16 +4,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:id="@+id/rootPreview"
     android:orientation="vertical"
-    android:background="@color/md_theme_background">
+    android:background="@color/bar">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarPreview"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorPrimary"
+        android:background="@color/bar"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:titleTextColor="@color/md_theme_onPrimary" />
+        app:titleTextColor="@color/text" />
 
     <WebView
         android:id="@+id/webViewInvoice"
@@ -26,17 +27,23 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="12dp"
-        android:background="?attr/colorSurface"
-        android:elevation="4dp">
+        android:padding="8dp"
+        android:background="@color/bar">
 
         <com.google.android.material.button.MaterialButton
+            style="@style/Widget.RicoDessau.Button"
             android:id="@+id/btnPrint"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="3dp"
             android:text="Drucken"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textSize="11sp"
+            app:iconPadding="4dp"
+            app:iconSize="16dp"
             app:icon="@drawable/ic_print" />
 
         <com.google.android.material.button.MaterialButton
@@ -44,10 +51,33 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
-            android:text="E-Mail"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:text="PDF teilen"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textSize="11sp"
+            app:iconPadding="4dp"
+            app:iconSize="16dp"
             app:icon="@drawable/ic_email"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            style="@style/Widget.RicoDessau.Button.Outlined" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEInvoice"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="3dp"
+            android:text="E-Rechnung"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textSize="11sp"
+            app:iconPadding="4dp"
+            app:iconSize="16dp"
+            app:icon="@drawable/ic_invoice"
+            style="@style/Widget.RicoDessau.Button.Outlined" />
 
     </LinearLayout>
 

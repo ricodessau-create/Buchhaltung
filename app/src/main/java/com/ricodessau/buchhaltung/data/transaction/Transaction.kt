@@ -15,5 +15,10 @@ data class Transaction(
     val invoiceId: Int = 0,
     val isRecurring: Boolean = false,
     val recurringDay: Int = 0,
-    val isTaxPrepayment: Boolean = false
+    val isTaxPrepayment: Boolean = false,
+    val vatAmount: Double = 0.0,
+    /** Kennung des Kontoumsatzes, damit ein zweiter Import nichts doppelt bucht. */
+    val importKey: String = "",
+    /** Dateiname des Belegfotos im privaten Ordner der App. */
+    val receiptPath: String = ""
 )

@@ -23,12 +23,17 @@
     <fragment
         android:id="@+id/reportsFragment"
         android:name="com.ricodessau.buchhaltung.ui.reports.ReportsFragment"
-        android:label="Auswertungen" />
+        android:label="Berichte" />
 
     <fragment
         android:id="@+id/vatFragment"
         android:name="com.ricodessau.buchhaltung.ui.vat.VatFragment"
         android:label="USt-VA" />
+
+    <fragment
+        android:id="@+id/bankImportFragment"
+        android:name="com.ricodessau.buchhaltung.ui.bank.BankImportFragment"
+        android:label="Kontoauszug" />
 
     <fragment
         android:id="@+id/settingsFragment"

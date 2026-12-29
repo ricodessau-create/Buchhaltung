@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/md_theme_background">
+    android:background="@color/bg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -25,7 +25,7 @@
                 android:layout_height="wrap_content"
                 android:text="&#8249;"
                 android:textSize="20sp"
-                style="@style/Widget.MaterialComponents.Button.TextButton" />
+                style="@style/Widget.RicoDessau.Button.Text" />
 
             <TextView
                 android:id="@+id/textVatPeriod"
@@ -42,16 +42,14 @@
                 android:layout_height="wrap_content"
                 android:text="&#8250;"
                 android:textSize="20sp"
-                style="@style/Widget.MaterialComponents.Button.TextButton" />
+                style="@style/Widget.RicoDessau.Button.Text" />
 
         </LinearLayout>
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="2dp">
+            android:layout_marginBottom="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -120,7 +118,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#E5E7EB"
+                    android:background="@color/line"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="8dp" />
 
@@ -156,14 +154,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:background="#FEF2F2"
+            android:background="@drawable/bg_error"
             android:padding="12dp"
-            android:text="&#9888; Es besteht eine Zahllast. Bitte ans Finanzamt &#252;berweisen (F&#228;lligkeit: 10. des Folgemonats)."
-            android:textColor="#DC2626"
+            android:text="&#9888; Es ergibt sich rechnerisch eine Zahllast. Bitte Betrag und F&#228;lligkeit vor einer Zahlung in ELSTER oder mit der Steuerberatung pr&#252;fen."
+            android:textColor="@color/error_text"
             android:textSize="12sp"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
+            style="@style/Widget.RicoDessau.Button"
             android:id="@+id/btnExportVat"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -206,9 +205,9 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Hinweis: Vorsteuer wird aus Buchungen der Kategorie &quot;Vorsteuer (gezahlt)&quot; ermittelt. USt aus Rechnungen mit Status &quot;Bezahlt&quot;."
+            android:text="Hinweis: Berücksichtigt werden separat erfasste Vorsteuerbeträge und bezahlte Rechnungen nach Zahlungsdatum. Diese Übersicht ersetzt keine steuerliche Prüfung."
             android:textSize="11sp"
-            android:textColor="#9ca3af"
+            android:textColor="@color/text_muted"
             android:layout_marginBottom="16dp" />
 
     </LinearLayout>

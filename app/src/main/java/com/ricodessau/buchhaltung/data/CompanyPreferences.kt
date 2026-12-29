@@ -14,9 +14,21 @@ class CompanyPreferences(context: Context) {
         get() = prefs.getString("street", "") ?: ""
         set(v) { prefs.edit().putString("street", v).apply() }
 
+    var postalCode: String
+        get() = prefs.getString("postalCode", "") ?: ""
+        set(v) { prefs.edit().putString("postalCode", v).apply() }
+
     var city: String
         get() = prefs.getString("city", "") ?: ""
         set(v) { prefs.edit().putString("city", v).apply() }
+
+    var countryCode: String
+        get() = prefs.getString("countryCode", "DE") ?: "DE"
+        set(v) { prefs.edit().putString("countryCode", v.uppercase()).apply() }
+
+    var contactPerson: String
+        get() = prefs.getString("contactPerson", "") ?: ""
+        set(v) { prefs.edit().putString("contactPerson", v).apply() }
 
     var phone: String
         get() = prefs.getString("phone", "") ?: ""
@@ -30,6 +42,16 @@ class CompanyPreferences(context: Context) {
         get() = prefs.getString("taxId", "") ?: ""
         set(v) { prefs.edit().putString("taxId", v).apply() }
 
+    /** Art des Betriebs für Anlage EÜR und Steuererklärung, z. B. „IT-Dienstleistungen“. */
+    var businessType: String
+        get() = prefs.getString("businessType", "") ?: ""
+        set(v) { prefs.edit().putString("businessType", v).apply() }
+
+    /** true = selbständige Arbeit (Anlage S), false = Gewerbebetrieb (Anlage G). */
+    var isFreelancer: Boolean
+        get() = prefs.getBoolean("isFreelancer", false)
+        set(v) { prefs.edit().putBoolean("isFreelancer", v).apply() }
+
     var iban: String
         get() = prefs.getString("iban", "") ?: ""
         set(v) { prefs.edit().putString("iban", v).apply() }
@@ -41,6 +63,15 @@ class CompanyPreferences(context: Context) {
     var showMwst: Boolean
         get() = prefs.getBoolean("showMwst", true)
         set(v) { prefs.edit().putBoolean("showMwst", v).apply() }
+
+    /** Letztes Jahr, dessen Abschluss als erledigt markiert ist. */
+    var closedYear: Int
+        get() = prefs.getInt("closedYear", 0)
+        set(v) { prefs.edit().putInt("closedYear", v).apply() }
+
+    var lastYearEndReminder: String
+        get() = prefs.getString("lastYearEndReminder", "") ?: ""
+        set(v) { prefs.edit().putString("lastYearEndReminder", v).apply() }
 
     var lastInvoiceNumber: Int
         get() = prefs.getInt("lastInvoiceNumber", 0)

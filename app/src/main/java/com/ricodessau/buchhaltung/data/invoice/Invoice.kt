@@ -18,5 +18,13 @@ data class Invoice(
     val status: String,
     val items: String = "",
     val dueDate: String = "",
-    val reminderLevel: Int = 0
+    val reminderLevel: Int = 0,
+    val customerPostalCode: String = "",
+    val customerCity: String = "",
+    val customerCountry: String = "DE",
+    val buyerReference: String = "",
+    /** Liefer- bzw. Leistungsdatum (JJJJ-MM-TT); leer bei Rechnungen aus älteren Versionen. */
+    val deliveryDate: String = "",
+    /** Steuermodus beim Erstellen: true = mit MwSt., false = Kleinunternehmer (§ 19 UStG). */
+    val showVat: Boolean = true
 )

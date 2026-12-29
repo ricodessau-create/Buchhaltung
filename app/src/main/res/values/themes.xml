@@ -1,8 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Buchhaltung" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/md_theme_primary</item>
-        <item name="colorPrimaryContainer">@color/md_theme_primaryContainer</item>
-        <item name="android:statusBarColor">@color/md_theme_primary</item>
-        <item name="android:windowBackground">@color/md_theme_background</item>
+    <style name="Theme.Buchhaltung" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/blue</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
+        <item name="colorPrimaryContainer">@color/raised</item>
+        <item name="colorOnPrimaryContainer">@color/text</item>
+        <item name="colorSecondary">@color/purple</item>
+        <item name="colorOnSecondary">@color/on_accent</item>
+        <item name="colorSecondaryContainer">@color/raised</item>
+        <item name="colorOnSecondaryContainer">@color/text</item>
+        <item name="colorTertiary">@color/cyan</item>
+        <item name="colorOnTertiary">@color/on_accent</item>
+        <item name="colorError">@color/expense_red</item>
+        <item name="colorOnError">@color/on_accent</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorOnBackground">@color/text</item>
+        <item name="colorSurface">@color/panel</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="colorSurfaceVariant">@color/raised</item>
+        <item name="colorOnSurfaceVariant">@color/text_muted</item>
+        <item name="colorSurfaceContainerLowest">@color/bg</item>
+        <item name="colorSurfaceContainerLow">@color/panel</item>
+        <item name="colorSurfaceContainer">@color/panel</item>
+        <item name="colorSurfaceContainerHigh">@color/raised</item>
+        <item name="colorSurfaceContainerHighest">@color/raised</item>
+        <item name="colorOutline">@color/field_line</item>
+        <item name="colorOutlineVariant">@color/line</item>
+
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_muted</item>
+        <item name="android:textColorHint">@color/text_muted</item>
+
+        <item name="android:statusBarColor">@color/bar</item>
+        <item name="android:navigationBarColor">@color/bar</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bg</item>
+
+        <item name="materialCardViewStyle">@style/Widget.RicoDessau.Card</item>
+        <item name="bottomNavigationStyle">@style/Widget.RicoDessau.BottomNavigation</item>
+    </style>
+
+    <!--
+        Hauptknopf mit Verlauf. Bewusst nicht als materialButtonStyle gesetzt: Der Hintergrund
+        würde sonst auch in Dialog- und Textknöpfe übernommen.
+    -->
+    <style name="Widget.RicoDessau.Button" parent="Widget.Material3.Button">
+        <item name="android:background">@drawable/bg_button</item>
+        <item name="backgroundTint">@null</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/button_text</item>
+        <item name="iconTint">@color/button_text</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Widget.RicoDessau.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="backgroundTint">@color/raised</item>
+        <item name="strokeColor">@color/field_line</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="iconTint">@color/blue</item>
+        <item name="cornerRadius">9dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <style name="Widget.RicoDessau.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">@color/blue</item>
+        <item name="cornerRadius">9dp</item>
+    </style>
+
+    <style name="Widget.RicoDessau.Card" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">@color/panel</item>
+        <item name="strokeColor">@color/line</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardCornerRadius">14dp</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+
+    <style name="Widget.RicoDessau.Field" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense">
+        <item name="boxCornerRadiusTopStart">9dp</item>
+        <item name="boxCornerRadiusTopEnd">9dp</item>
+        <item name="boxCornerRadiusBottomStart">9dp</item>
+        <item name="boxCornerRadiusBottomEnd">9dp</item>
+    </style>
+
+    <style name="Widget.RicoDessau.Dropdown" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
+        <item name="boxCornerRadiusTopStart">9dp</item>
+        <item name="boxCornerRadiusTopEnd">9dp</item>
+        <item name="boxCornerRadiusBottomStart">9dp</item>
+        <item name="boxCornerRadiusBottomEnd">9dp</item>
+    </style>
+
+    <style name="Widget.RicoDessau.BottomNavigation" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@color/bar</item>
+        <item name="backgroundTint">@null</item>
+        <item name="elevation">0dp</item>
+        <item name="itemIconTint">@color/nav_item</item>
+        <item name="itemTextColor">@color/nav_item</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.RicoDessau.NavIndicator</item>
+        <item name="itemTextAppearanceActive">@style/TextAppearance.RicoDessau.Nav</item>
+        <item name="itemTextAppearanceInactive">@style/TextAppearance.RicoDessau.Nav</item>
+        <item name="labelVisibilityMode">labeled</item>
+    </style>
+
+    <style name="Widget.RicoDessau.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/nav_indicator</item>
+    </style>
+
+    <style name="TextAppearance.RicoDessau.Nav" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0</item>
     </style>
 </resources>
