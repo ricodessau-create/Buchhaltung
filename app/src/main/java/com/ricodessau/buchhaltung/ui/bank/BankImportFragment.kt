@@ -7,7 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -99,7 +99,7 @@ class BankImportFragment : Fragment() {
 
     private fun chooseCategory(item: ImportProposal) {
         val categories = if (item.isIncome) TaxCategories.INCOME else TaxCategories.EXPENSE
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(item.line.name.ifEmpty { "Kategorie" })
             .setItems(categories.toTypedArray()) { _, which ->
                 val changed = item.copy(invoice = null, category = categories[which], vatRate = 0, selected = true)
@@ -112,7 +112,7 @@ class BankImportFragment : Fragment() {
 
     private fun chooseVat(item: ImportProposal) {
         val rates = listOf(0, 7, 19)
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Enthaltene Vorsteuer?")
             .setItems(arrayOf("Keine", "7 %", "19 %")) { _, which -> viewModel.replace(item.copy(vatRate = rates[which])) }
             .setNegativeButton("Abbrechen", null)

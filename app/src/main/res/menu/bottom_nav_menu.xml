@@ -15,9 +15,9 @@
     <item
         android:id="@+id/reportsFragment"
         android:icon="@drawable/ic_reports"
-        android:title="Auswertungen" />
+        android:title="Berichte" />
     <item
         android:id="@+id/vatFragment"
-        android:icon="@drawable/ic_invoice"
+        android:icon="@drawable/ic_percent"
         android:title="USt-VA" />
 </menu>

@@ -10,7 +10,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -112,7 +112,7 @@ class ReportsFragment : Fragment() {
     }
 
     private fun chooseTaxDocument() {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Jahresabschluss")
             .setItems(arrayOf("Prüfen, was noch fehlt", "Anlage EÜR drucken", "Steuererklärung drucken", "Belegfotos als ZIP teilen")) { _, which ->
                 chooseTaxYear { year ->
@@ -131,7 +131,7 @@ class ReportsFragment : Fragment() {
     private fun chooseTaxYear(action: (Int) -> Unit) {
         val thisYear = Calendar.getInstance().get(Calendar.YEAR)
         val years = (thisYear downTo thisYear - 3).map { it.toString() }.toTypedArray()
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Für welches Jahr?")
             .setItems(years) { _, which -> action(years[which].toInt()) }
             .setNegativeButton("Abbrechen", null)

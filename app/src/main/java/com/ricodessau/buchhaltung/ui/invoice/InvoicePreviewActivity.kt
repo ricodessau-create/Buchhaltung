@@ -8,13 +8,14 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.WebView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.ui.escapeHtml
+import com.ricodessau.buchhaltung.ui.padForSystemBars
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.invoice.InvoiceBooking
 import org.json.JSONArray
@@ -29,6 +30,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_invoice_preview)
+        findViewById<View>(R.id.rootPreview).padForSystemBars()
 
         val number          = intent.getStringExtra("invoice_number")           ?: ""
         val date            = intent.getStringExtra("invoice_date")             ?: ""
@@ -125,7 +127,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val statusColor = when (status.lowercase()) {
             "bezahlt", "paid"        -> "#16A34A"
             "storniert", "cancelled" -> "#DC2626"
-            else                     -> "#2563EB"
+            else                     -> "#4C5BD4"
         }
         val companyName = company.name.ifEmpty { "Mein Unternehmen" }.escapeHtml()
         val sellerPostalCity = listOf(company.postalCode, company.city)
@@ -217,7 +219,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
           body{margin:0;padding:0;background:#e0e0e0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1a1a1a}
           .page{width:794px;min-height:1123px;background:#fff;margin:24px auto;padding:60px 64px;box-sizing:border-box}
           .header{display:flex;justify-content:space-between;margin-bottom:40px}
-          .company-name{font-size:22px;font-weight:bold;color:#2563EB}
+          .company-name{font-size:22px;font-weight:bold;color:#4C5BD4}
           .contact-line{font-size:11px;color:#6b7280;margin-top:4px}
           .invoice-meta{text-align:right}
           .invoice-meta .label{font-size:11px;color:#6b7280}
@@ -226,12 +228,12 @@ class InvoicePreviewActivity : AppCompatActivity() {
           .recipient .label{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.05em}
           .recipient .name{font-size:15px;font-weight:bold;margin-top:4px}
           table{width:100%;border-collapse:collapse;margin-bottom:24px}
-          th{background:#2563EB;color:#fff;padding:10px 12px;text-align:left;font-size:12px}
+          th{background:#4C5BD4;color:#fff;padding:10px 12px;text-align:left;font-size:12px}
           th.right,td.right{text-align:right}
           td{padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px}
           .totals{width:320px;margin-left:auto;margin-bottom:24px}
           .totals-row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid #e5e7eb}
-          .totals-row.grand{font-weight:bold;font-size:15px;color:#2563EB;border-bottom:2px solid #2563EB}
+          .totals-row.grand{font-weight:bold;font-size:15px;color:#4C5BD4;border-bottom:2px solid #4C5BD4}
           .status-badge{display:inline-block;padding:4px 14px;border-radius:999px;font-size:12px;font-weight:bold;background:${statusColor}22;color:$statusColor}
           .footer{margin-top:48px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:12px}
         </style></head><body>
@@ -340,7 +342,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
             val errors = XRechnungUblGenerator.validate(document)
             if (errors.isNotEmpty()) {
-                AlertDialog.Builder(this)
+                MaterialAlertDialogBuilder(this)
                     .setTitle("Für die E-Rechnung fehlt noch etwas")
                     .setMessage(errors.joinToString("\n") { "• $it" })
                     .setPositiveButton("OK", null)

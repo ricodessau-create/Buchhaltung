@@ -3,10 +3,11 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
-    android:background="@color/md_theme_surface"
+    android:background="@drawable/bg_bank_line"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingVertical="8dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
     android:paddingEnd="12dp">
 
     <CheckBox
@@ -51,7 +52,7 @@
             android:id="@+id/textNote"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#92400E"
+            android:textColor="@color/warning_text"
             android:textSize="12sp" />
     </LinearLayout>
 

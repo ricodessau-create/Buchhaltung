@@ -23,7 +23,7 @@
     <fragment
         android:id="@+id/reportsFragment"
         android:name="com.ricodessau.buchhaltung.ui.reports.ReportsFragment"
-        android:label="Auswertungen" />
+        android:label="Berichte" />
 
     <fragment
         android:id="@+id/vatFragment"

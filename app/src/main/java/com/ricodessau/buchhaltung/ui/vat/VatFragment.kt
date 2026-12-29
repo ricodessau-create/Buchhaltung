@@ -10,6 +10,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.ui.escapeHtml
@@ -56,9 +57,9 @@ class VatFragment : Fragment() {
                 binding.textZahllast.text         = "%.2f €".format(s.zahllast)
 
                 val zahllastColor = if (s.zahllast >= 0) {
-                    requireContext().getColor(android.R.color.holo_red_dark)
+                    requireContext().getColor(R.color.expense_red)
                 } else {
-                    requireContext().getColor(android.R.color.holo_green_dark)
+                    requireContext().getColor(R.color.income_green)
                 }
                 binding.textZahllast.setTextColor(zahllastColor)
 
@@ -118,11 +119,11 @@ class VatFragment : Fragment() {
           <style>
             body { margin:0;padding:0;background:#e0e0e0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1a1a1a; }
             .page { width:794px;min-height:1123px;background:#fff;margin:24px auto;padding:60px 64px;box-sizing:border-box; }
-            .header { display:flex;justify-content:space-between;margin-bottom:32px;border-bottom:2px solid #2563EB;padding-bottom:16px; }
-            .company-name { font-size:20px;font-weight:bold;color:#2563EB; }
-            h2 { font-size:15px;color:#2563EB;margin:24px 0 8px 0; }
+            .header { display:flex;justify-content:space-between;margin-bottom:32px;border-bottom:2px solid #4C5BD4;padding-bottom:16px; }
+            .company-name { font-size:20px;font-weight:bold;color:#4C5BD4; }
+            h2 { font-size:15px;color:#4C5BD4;margin:24px 0 8px 0; }
             table { width:100%;border-collapse:collapse;margin-bottom:20px; }
-            th { background:#2563EB;color:#fff;padding:8px 12px;text-align:left;font-size:12px; }
+            th { background:#4C5BD4;color:#fff;padding:8px 12px;text-align:left;font-size:12px; }
             th.right,td.right { text-align:right; }
             td { padding:8px 12px;border-bottom:1px solid #e5e7eb; }
             .summary-box { background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:20px;margin-top:24px; }

@@ -62,11 +62,11 @@ object EuerExporter {
         <style>
           body{margin:0;padding:0;background:#e0e0e0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#1a1a1a}
           .page{width:794px;min-height:1123px;background:#fff;margin:24px auto;padding:60px 64px;box-sizing:border-box}
-          .header{display:flex;justify-content:space-between;margin-bottom:32px;border-bottom:2px solid #2563EB;padding-bottom:16px}
-          .company-name{font-size:20px;font-weight:bold;color:#2563EB}
-          h2{font-size:16px;color:#2563EB;margin:24px 0 8px 0}
+          .header{display:flex;justify-content:space-between;margin-bottom:32px;border-bottom:2px solid #4C5BD4;padding-bottom:16px}
+          .company-name{font-size:20px;font-weight:bold;color:#4C5BD4}
+          h2{font-size:16px;color:#4C5BD4;margin:24px 0 8px 0}
           table{width:100%;border-collapse:collapse;margin-bottom:16px}
-          th{background:#2563EB;color:#fff;padding:8px 12px;text-align:left;font-size:12px}
+          th{background:#4C5BD4;color:#fff;padding:8px 12px;text-align:left;font-size:12px}
           th.right{text-align:right}
           td{padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:13px}
           td.right{text-align:right}

@@ -5,7 +5,7 @@ import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -46,14 +46,14 @@ class TransactionAdapter(
 
             binding.root.setOnLongClickListener {
                 if (item.invoiceId != 0) {
-                    AlertDialog.Builder(binding.root.context)
+                    MaterialAlertDialogBuilder(binding.root.context)
                         .setTitle("Automatische Buchung")
                         .setMessage("Diese Buchung gehört zur Rechnung ${item.receiptNumber}. Bitte ändere oder lösche sie dort.")
                         .setPositiveButton("OK", null)
                         .show()
                     return@setOnLongClickListener true
                 }
-                AlertDialog.Builder(binding.root.context)
+                MaterialAlertDialogBuilder(binding.root.context)
                     .setTitle("Buchung löschen?")
                     .setMessage("Soll die Buchung vom ${item.date} über ${"%.2f".format(item.amount)} € wirklich gelöscht werden?${if (item.receiptPath.isNotEmpty()) " Das Belegfoto wird mit gelöscht." else ""}")
                     .setNegativeButton("Abbrechen", null)

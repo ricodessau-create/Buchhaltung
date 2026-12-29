@@ -11,7 +11,7 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -230,7 +230,7 @@ class TransactionsFragment : Fragment() {
     // ---------- Belegfoto
 
     private fun chooseReceiptSource() {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Beleg hinzufügen")
             .setItems(arrayOf("Foto aufnehmen", "Bild auswählen")) { _, which ->
                 if (which == 0) startCamera() else pickPhoto.launch("image/*")
@@ -290,7 +290,7 @@ class TransactionsFragment : Fragment() {
             saveRecurring(template)
             return
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Vergangene Monate nachbuchen?")
             .setMessage("Seit ${template.lastMonth} wären ${missed.size} weitere Buchung(en) fällig gewesen. Wähle „Nein“, wenn du sie schon erfasst hast.")
             .setPositiveButton("Ja, nachbuchen") { _, _ -> saveRecurring(template) }
@@ -311,7 +311,7 @@ class TransactionsFragment : Fragment() {
         val repository = RecurringRepository(AppDatabase.get(requireContext()))
         viewLifecycleOwner.lifecycleScope.launch {
             val templates = repository.getAll()
-            val dialog = AlertDialog.Builder(requireContext()).setTitle("Wiederkehrende Buchungen").setNegativeButton("Schließen", null)
+            val dialog = MaterialAlertDialogBuilder(requireContext()).setTitle("Wiederkehrende Buchungen").setNegativeButton("Schließen", null)
             if (templates.isEmpty()) {
                 dialog.setMessage("Noch keine. Setze beim Erfassen einer Buchung den Haken „Jeden Monat automatisch buchen“.")
             } else {
@@ -325,7 +325,7 @@ class TransactionsFragment : Fragment() {
     }
 
     private fun confirmStop(repository: RecurringRepository, template: RecurringTemplate) {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle("Nicht mehr automatisch buchen?")
             .setMessage("Vorhandene Buchungen bleiben erhalten.")
             .setPositiveButton("Beenden") { _, _ -> lifecycleScope.launch { repository.stop(template) } }

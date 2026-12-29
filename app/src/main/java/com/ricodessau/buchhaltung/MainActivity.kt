@@ -13,6 +13,7 @@ import com.ricodessau.buchhaltung.automation.IsoDate
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.recurring.RecurringRepository
 import com.ricodessau.buchhaltung.databinding.ActivityMainBinding
+import com.ricodessau.buchhaltung.ui.padForSystemBars
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -24,7 +25,10 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        binding.root.padForSystemBars()
         setSupportActionBar(binding.toolbar)
+        // Name und Symbol stehen im Layout der Kopfzeile.
+        supportActionBar?.setDisplayShowTitleEnabled(false)
         DailyWorker.schedule(this)
 
         val navHost = supportFragmentManager

@@ -13,6 +13,7 @@ import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.data.AppDatabase
 import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.Customer
@@ -261,7 +262,8 @@ class InvoicesFragment : Fragment() {
         }
 
         val deleteBtn = ImageButton(requireContext()).apply {
-            setImageResource(android.R.drawable.ic_menu_delete)
+            setImageResource(R.drawable.ic_delete)
+            contentDescription = "Position löschen"
             setBackgroundColor(Color.TRANSPARENT)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,

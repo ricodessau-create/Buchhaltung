@@ -1,7 +1,7 @@
 package com.ricodessau.buchhaltung.ui.reports
 
 import android.content.Context
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ricodessau.buchhaltung.automation.IsoDate
 import com.ricodessau.buchhaltung.automation.YearEndCheck
 import com.ricodessau.buchhaltung.data.AppDatabase
@@ -23,7 +23,7 @@ object YearEndDialog {
             year, db.transactionDao().getByYear(year.toString()).first(), db.invoiceDao().getAll().first(),
             missing, smallBusiness = !prefs.showMwst, today = IsoDate.today()
         )
-        val dialog = AlertDialog.Builder(context)
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle("Jahresabschluss $year")
             .setMessage(items.sortedBy { it.done }.joinToString("\n\n") { (if (it.done) "✓ " else "○ ") + it.text })
             .setNegativeButton("Schließen", null)

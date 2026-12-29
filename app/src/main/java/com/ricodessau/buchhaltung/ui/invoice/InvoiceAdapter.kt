@@ -3,7 +3,7 @@ package com.ricodessau.buchhaltung.ui.invoice
 import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -54,7 +54,7 @@ class InvoiceAdapter(
                 item.status.lowercase() in listOf("storniert", "cancelled") ->
                     binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.expense_red)
                 else ->
-                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.md_theme_primary)
+                    binding.root.context.getColor(com.ricodessau.buchhaltung.R.color.blue)
             }
             binding.textStatus.setTextColor(statusColor)
 
@@ -94,20 +94,20 @@ class InvoiceAdapter(
                     if (item.reminderLevel >= 1) actions.add("📬  Als 2. Mahnung markieren")
                 }
                 if (isPaid) actions.add("📒  Als Einnahme buchen")
-                AlertDialog.Builder(binding.root.context)
+                MaterialAlertDialogBuilder(binding.root.context)
                     .setTitle("Rechnung ${item.number}")
                     .setItems(actions.toTypedArray()) { _, which ->
                         when (actions[which]) {
                             "✏️  Bearbeiten"              -> onEdit(item)
                             "🗑️  Löschen"                 ->
-                                AlertDialog.Builder(binding.root.context)
+                                MaterialAlertDialogBuilder(binding.root.context)
                                     .setTitle("Rechnung löschen?")
                                     .setMessage("Rechnung ${item.number} wirklich löschen?")
                                     .setPositiveButton("Löschen") { _, _ -> onDelete(item) }
                                     .setNegativeButton("Abbrechen", null)
                                     .show()
                             "💶  Als bezahlt markieren" ->
-                                AlertDialog.Builder(binding.root.context)
+                                MaterialAlertDialogBuilder(binding.root.context)
                                     .setTitle("Rechnung als bezahlt markieren?")
                                     .setMessage("Rechnung ${item.number} wird mit dem heutigen Datum als bezahlt gespeichert und automatisch als Einnahme gebucht.")
                                     .setPositiveButton("Als bezahlt markieren") { _, _ ->
@@ -117,7 +117,7 @@ class InvoiceAdapter(
                                     .setNegativeButton("Abbrechen", null)
                                     .show()
                             "📒  Als Einnahme buchen" ->
-                                AlertDialog.Builder(binding.root.context)
+                                MaterialAlertDialogBuilder(binding.root.context)
                                     .setTitle("Rechnung als Einnahme buchen?")
                                     .setMessage("Nur nötig, wenn du die Zahlung von Rechnung ${item.number} nicht schon selbst als Einnahme erfasst hast. Sonst zählt sie doppelt.")
                                     .setPositiveButton("Buchen") { _, _ -> onBookPaid(item) }
