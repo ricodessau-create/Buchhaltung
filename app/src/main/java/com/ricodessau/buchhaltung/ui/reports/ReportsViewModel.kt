@@ -26,7 +26,7 @@ class ReportsViewModel(private val dao: TransactionDao) : ViewModel() {
     /** Liest direkt aus der Datenbank, damit ein Export nie mit einem leeren Startwert läuft. */
     suspend fun loadMonth(): List<Transaction> = dao.getByMonth(_yearMonth.value).first()
 
-    suspend fun loadYear(): List<Transaction> = dao.getByYear(currentYear).first()
+    suspend fun loadYear(year: String = currentYear): List<Transaction> = dao.getByYear(year).first()
 
     val currentYear: String get() = _yearMonth.value.substring(0, 4)
 

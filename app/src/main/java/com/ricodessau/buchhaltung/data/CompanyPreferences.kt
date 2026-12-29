@@ -42,6 +42,16 @@ class CompanyPreferences(context: Context) {
         get() = prefs.getString("taxId", "") ?: ""
         set(v) { prefs.edit().putString("taxId", v).apply() }
 
+    /** Art des Betriebs für Anlage EÜR und Steuererklärung, z. B. „IT-Dienstleistungen“. */
+    var businessType: String
+        get() = prefs.getString("businessType", "") ?: ""
+        set(v) { prefs.edit().putString("businessType", v).apply() }
+
+    /** true = selbständige Arbeit (Anlage S), false = Gewerbebetrieb (Anlage G). */
+    var isFreelancer: Boolean
+        get() = prefs.getBoolean("isFreelancer", false)
+        set(v) { prefs.edit().putBoolean("isFreelancer", v).apply() }
+
     var iban: String
         get() = prefs.getString("iban", "") ?: ""
         set(v) { prefs.edit().putString("iban", v).apply() }

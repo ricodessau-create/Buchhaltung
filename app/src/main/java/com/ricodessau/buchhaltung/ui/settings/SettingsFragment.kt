@@ -46,6 +46,8 @@ class SettingsFragment : Fragment() {
         binding.inputPhone.setText(prefs.phone)
         binding.inputCompanyEmail.setText(prefs.email)
         binding.inputTaxId.setText(prefs.taxId)
+        binding.inputBusinessType.setText(prefs.businessType)
+        binding.checkboxFreelancer.isChecked = prefs.isFreelancer
         binding.inputIban.setText(prefs.iban)
         binding.inputBank.setText(prefs.bank)
 
@@ -66,6 +68,8 @@ class SettingsFragment : Fragment() {
             prefs.phone = binding.inputPhone.text.toString().trim()
             prefs.email = binding.inputCompanyEmail.text.toString().trim()
             prefs.taxId = binding.inputTaxId.text.toString().trim()
+            prefs.businessType = binding.inputBusinessType.text.toString().trim()
+            prefs.isFreelancer = binding.checkboxFreelancer.isChecked
             prefs.iban = binding.inputIban.text.toString().trim()
             prefs.bank = binding.inputBank.text.toString().trim()
             Toast.makeText(requireContext(), "Firmendaten gespeichert ✓", Toast.LENGTH_SHORT).show()

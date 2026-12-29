@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Calendar
 
 class ReportsFragment : Fragment() {
 
@@ -30,6 +32,9 @@ class ReportsFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var viewModel: ReportsViewModel
     private lateinit var adapter: TransactionAdapter
+
+    /** Hält die Seite bis zum Druck fest; sonst kann sie vorher aufgeräumt werden. */
+    private var printWebView: WebView? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -70,6 +75,8 @@ class ReportsFragment : Fragment() {
             }
         }
 
+        binding.btnTaxDocuments.setOnClickListener { chooseTaxDocument() }
+
         viewLifecycleOwner.lifecycleScope.launch {
             db.invoiceDao().countPaidWithoutBooking().collectLatest { count ->
                 binding.textUnbookedInvoices.visibility = if (count > 0) View.VISIBLE else View.GONE
@@ -101,8 +108,54 @@ class ReportsFragment : Fragment() {
         }
     }
 
+    private fun chooseTaxDocument() {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Was möchtest du drucken?")
+            .setItems(arrayOf("Anlage EÜR", "Steuererklärung")) { _, which -> chooseTaxYear(taxReturn = which == 1) }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun chooseTaxYear(taxReturn: Boolean) {
+        val thisYear = Calendar.getInstance().get(Calendar.YEAR)
+        val years = (thisYear downTo thisYear - 3).map { it.toString() }.toTypedArray()
+        AlertDialog.Builder(requireContext())
+            .setTitle("Für welches Jahr?")
+            .setItems(years) { _, which -> printTaxDocument(years[which].toInt(), taxReturn) }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun printTaxDocument(year: Int, taxReturn: Boolean) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val transactions = viewModel.loadYear(year.toString())
+            if (transactions.isEmpty()) {
+                Toast.makeText(requireContext(), "Für $year gibt es keine Buchungen.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val company = CompanyPreferences(requireContext())
+            val taxpayer = Taxpayer(
+                companyName = company.name,
+                ownerName = company.contactPerson,
+                address = listOf(company.street, "${company.postalCode} ${company.city}".trim())
+                    .filter { it.isNotBlank() }.joinToString(", "),
+                taxNumber = company.taxId,
+                businessType = company.businessType,
+                freelancer = company.isFreelancer
+            )
+            val unbooked = AppDatabase.get(requireContext()).invoiceDao().countPaidWithoutBooking().first()
+            val form = EuerForm.create(year, transactions, smallBusiness = !company.showMwst)
+            if (taxReturn) {
+                exportAndShareEuer(TaxDocuments.taxReturn(form, taxpayer, unbooked), "Steuererklaerung_$year")
+            } else {
+                exportAndShareEuer(TaxDocuments.euer(form, taxpayer, transactions, unbooked), "Anlage_EUER_$year")
+            }
+        }
+    }
+
     private fun exportAndShareEuer(html: String, fileName: String) {
         val webView = WebView(requireContext())
+        printWebView = webView
         webView.settings.apply {
             builtInZoomControls = false
             useWideViewPort = true
@@ -127,6 +180,7 @@ class ReportsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        printWebView = null
         _binding = null
     }
 }

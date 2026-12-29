@@ -6,32 +6,6 @@ import com.ricodessau.buchhaltung.ui.escapeHtml
 
 object EuerExporter {
 
-    val EINNAHMEN_KATEGORIEN = listOf(
-        "Betriebseinnahmen",
-        "Umsatzsteuer (vereinnahmt)",
-        "Sonstige Einnahmen",
-        EuerCalculator.PRIVATE_DEPOSIT
-    )
-
-    val AUSGABEN_KATEGORIEN = listOf(
-        "Wareneinkauf",
-        "Personalkosten",
-        "Miete & Pacht",
-        "Bürobedarf",
-        "Telefon & Internet",
-        "Fahrtkosten / Kfz",
-        "Reisekosten",
-        "Werbekosten",
-        "Versicherungen",
-        "Buchführungskosten",
-        "Abschreibungen (AfA)",
-        "Zinsen & Bankgebühren",
-        "Vorsteuer (gezahlt)",
-        EuerCalculator.INCOME_TAX_PREPAYMENT,
-        "Sonstige Ausgaben",
-        EuerCalculator.PRIVATE_WITHDRAWAL
-    )
-
     fun generateMonthHtml(
         transactions: List<Transaction>,
         displayMonth: String,
@@ -67,7 +41,9 @@ object EuerExporter {
 
         fun gruppieren(list: List<Transaction>): Map<String, Double> =
             list.groupBy { it.category }
-                .mapValues { (_, v) -> v.sumOf { it.amount } }
+                .mapValues { (_, v) ->
+                    v.sumOf { if (it.type == "expense") EuerCalculator.deductible(it) else it.amount }
+                }
                 .toSortedMap()
 
         fun tabelleHtml(grouped: Map<String, Double>, total: Double, color: String): String {

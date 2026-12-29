@@ -16,7 +16,7 @@ import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.Transaction
 import com.ricodessau.buchhaltung.data.TransactionRepository
 import com.ricodessau.buchhaltung.databinding.FragmentTransactionsBinding
-import com.ricodessau.buchhaltung.ui.reports.EuerExporter
+import com.ricodessau.buchhaltung.ui.reports.TaxCategories
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.*
@@ -80,7 +80,7 @@ class TransactionsFragment : Fragment() {
 
     private fun updateCategoryDropdown() {
         val isIncome = (binding.inputType as AutoCompleteTextView).text.toString() == "Einnahme"
-        val categories = if (isIncome) EuerExporter.EINNAHMEN_KATEGORIEN else EuerExporter.AUSGABEN_KATEGORIEN
+        val categories = if (isIncome) TaxCategories.INCOME else TaxCategories.EXPENSE
         val categoryAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, categories)
         (binding.inputCategory as AutoCompleteTextView).apply {
             setAdapter(categoryAdapter)
@@ -132,7 +132,7 @@ class TransactionsFragment : Fragment() {
         // In dieser Kategorie ist der ganze Betrag Vorsteuer.
         val deductibleVat = when {
             !CompanyPreferences(requireContext()).showMwst -> 0.0
-            type == "expense" && category == "Vorsteuer (gezahlt)" -> amount
+            type == "expense" && category == TaxCategories.INPUT_VAT -> amount
             else -> vatAmount
         }
 
