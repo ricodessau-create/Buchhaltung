@@ -21,6 +21,7 @@ import com.ricodessau.buchhaltung.data.CustomerRepository
 import com.ricodessau.buchhaltung.data.Invoice
 import com.ricodessau.buchhaltung.data.InvoiceRepository
 import com.ricodessau.buchhaltung.databinding.FragmentInvoicesBinding
+import com.ricodessau.buchhaltung.ui.FixedListAdapter
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -65,13 +66,8 @@ class InvoicesFragment : Fragment() {
 
         applyMwstVisibility()
 
-        val statusAdapter = ArrayAdapter(
-            requireContext(),
-            android.R.layout.simple_dropdown_item_1line,
-            statusOptionen
-        )
         (binding.inputStatus as AutoCompleteTextView).apply {
-            setAdapter(statusAdapter)
+            setAdapter(FixedListAdapter(requireContext(), statusOptionen))
             setText(statusOptionen[0], false)
             setOnClickListener { showDropDown() }
         }
