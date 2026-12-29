@@ -15,7 +15,7 @@ import com.ricodessau.buchhaltung.data.transaction.TransactionDao
 
 @Database(
     entities = [Invoice::class, Transaction::class, Customer::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -75,6 +75,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE invoices ADD COLUMN deliveryDate TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE invoices ADD COLUMN showVat INTEGER NOT NULL DEFAULT 1")
+                // Ohne ausgewiesene Steuer war der MwSt.-Schalter beim Speichern aus. Ausnahme:
+                // Positionen mit ausdrücklich 0 % (im Kleinunternehmer-Modus blieb dort 19 stehen).
+                db.execSQL("""
+                    UPDATE invoices SET showVat = 0
+                    WHERE grossAmount - netAmount < 0.005 AND items NOT LIKE '%"t":0}%'
+                """.trimIndent())
+                // In dieser Kategorie wurde bisher der reine Vorsteuerbetrag erfasst.
+                db.execSQL("""
+                    UPDATE transactions SET vatAmount = amount
+                    WHERE type = 'expense' AND category = 'Vorsteuer (gezahlt)' AND vatAmount = 0
+                """.trimIndent())
+            }
+        }
+
         fun get(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -82,7 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "buchhaltung.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

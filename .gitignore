@@ -26,3 +26,14 @@ replay_pid*
 
 # Kotlin Gradle plugin data, see https://kotlinlang.org/docs/whatsnew20.html#new-directory-for-kotlin-data-in-gradle-projects
 .kotlin/
+
+# Android build output and local files
+build/
+.gradle/
+local.properties
+.kosit/
+
+# Signing keys must never be committed
+*.jks
+*.keystore
+*.p12

@@ -26,6 +26,10 @@ class CompanyPreferences(context: Context) {
         get() = prefs.getString("countryCode", "DE") ?: "DE"
         set(v) { prefs.edit().putString("countryCode", v.uppercase()).apply() }
 
+    var contactPerson: String
+        get() = prefs.getString("contactPerson", "") ?: ""
+        set(v) { prefs.edit().putString("contactPerson", v).apply() }
+
     var phone: String
         get() = prefs.getString("phone", "") ?: ""
         set(v) { prefs.edit().putString("phone", v).apply() }

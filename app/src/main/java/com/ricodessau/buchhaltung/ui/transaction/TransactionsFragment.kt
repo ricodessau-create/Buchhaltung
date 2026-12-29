@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ricodessau.buchhaltung.data.AppDatabase
+import com.ricodessau.buchhaltung.data.CompanyPreferences
 import com.ricodessau.buchhaltung.data.Transaction
 import com.ricodessau.buchhaltung.data.TransactionRepository
 import com.ricodessau.buchhaltung.databinding.FragmentTransactionsBinding
@@ -85,10 +86,12 @@ class TransactionsFragment : Fragment() {
             setAdapter(categoryAdapter)
             setText(categories.first(), false)
         }
-        binding.inputVatAmount.isEnabled = !isIncome
+        // Kleinunternehmer dürfen keine Vorsteuer abziehen (§ 19 UStG).
+        val canDeductVat = !isIncome && CompanyPreferences(requireContext()).showMwst
+        binding.inputVatAmount.isEnabled = canDeductVat
+        if (!canDeductVat) binding.inputVatAmount.setText("0")
         binding.checkboxTaxPrepayment.isEnabled = !isIncome
         if (isIncome) {
-            binding.inputVatAmount.setText("0")
             binding.checkboxTaxPrepayment.isChecked = false
         }
     }
@@ -100,7 +103,7 @@ class TransactionsFragment : Fragment() {
         val category = (binding.inputCategory as AutoCompleteTextView).text.toString().trim()
         val description = binding.inputDescription.text.toString().trim()
         val amountText = binding.inputAmount.text.toString().replace(",", ".").trim()
-        val vatText = binding.inputVatAmount.text.toString().replace(",", ".").trim()
+        val vatText = binding.inputVatAmount.text.toString().replace(",", ".").trim().ifEmpty { "0" }
         val receipt = binding.inputReceiptNumber.text.toString().trim()
         val recurring = binding.checkboxRecurring.isChecked
         val recurringDay = date.substringAfterLast("-").toIntOrNull() ?: 1
@@ -126,6 +129,13 @@ class TransactionsFragment : Fragment() {
             return
         }
 
+        // In dieser Kategorie ist der ganze Betrag Vorsteuer.
+        val deductibleVat = when {
+            !CompanyPreferences(requireContext()).showMwst -> 0.0
+            type == "expense" && category == "Vorsteuer (gezahlt)" -> amount
+            else -> vatAmount
+        }
+
         viewModel.add(
             Transaction(
                 date = date,
@@ -137,7 +147,7 @@ class TransactionsFragment : Fragment() {
                 isRecurring = recurring,
                 recurringDay = if (recurring) recurringDay else 0,
                 isTaxPrepayment = taxPrepayment,
-                vatAmount = vatAmount
+                vatAmount = deductibleVat
             )
         )
 

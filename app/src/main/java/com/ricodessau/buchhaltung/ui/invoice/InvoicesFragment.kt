@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -38,9 +39,13 @@ class InvoicesFragment : Fragment() {
     private lateinit var prefs: CompanyPreferences
     private lateinit var customerRepository: CustomerRepository
 
+    /** Vorschlagseintrag, der seinen Kunden mitführt; die Position ändert sich beim Filtern. */
+    private class CustomerSuggestion(val customer: Customer) {
+        override fun toString(): String = customer.name
+    }
+
     private val statusOptionen = listOf("Offen", "Bezahlt", "Storniert")
     private var editingInvoice: Invoice? = null
-    private var customerList: List<Customer> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -52,7 +57,7 @@ class InvoicesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val db   = AppDatabase.get(requireContext())
-        val repo = InvoiceRepository(db.invoiceDao())
+        val repo = InvoiceRepository(db)
         viewModel = InvoicesViewModel(repo)
         prefs = CompanyPreferences(requireContext())
         customerRepository = CustomerRepository(db.customerDao())
@@ -73,6 +78,17 @@ class InvoicesFragment : Fragment() {
         binding.inputDate.apply {
             isFocusable = false
             isClickable = true
+            setOnClickListener {
+                showDatePicker { date ->
+                    setText(date)
+                    if (binding.inputDeliveryDate.text.isNullOrBlank()) binding.inputDeliveryDate.setText(date)
+                }
+            }
+        }
+
+        binding.inputDeliveryDate.apply {
+            isFocusable = false
+            isClickable = true
             setOnClickListener { showDatePicker { setText(it) } }
         }
 
@@ -90,19 +106,18 @@ class InvoicesFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             customerRepository.customers.collectLatest { customers ->
-                customerList = customers
-                val names = customers.map { it.name }
                 val custAdapter = ArrayAdapter(
                     requireContext(),
                     android.R.layout.simple_dropdown_item_1line,
-                    names
+                    customers.map(::CustomerSuggestion)
                 )
                 (binding.inputCustomer as AutoCompleteTextView).setAdapter(custAdapter)
             }
         }
 
-        (binding.inputCustomer as AutoCompleteTextView).setOnItemClickListener { _, _, position, _ ->
-            val selected = customerList.getOrNull(position) ?: return@setOnItemClickListener
+        (binding.inputCustomer as AutoCompleteTextView).setOnItemClickListener { parent, _, position, _ ->
+            val selected = (parent.getItemAtPosition(position) as? CustomerSuggestion)?.customer
+                ?: return@setOnItemClickListener
             binding.inputCustomerAddress.setText(selected.address)
             val oldCity = selected.city.trim()
             val cityMatch = Regex("^([0-9]{4,10})\\s+(.+)$").matchEntire(oldCity)
@@ -120,6 +135,13 @@ class InvoicesFragment : Fragment() {
                     paymentDate = paymentDate,
                     reminderLevel = 0
                 ))
+            },
+            onBookPaid       = { invoice ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val message = if (viewModel.bookPaid(invoice)) "Einnahme gebucht."
+                                  else "Diese Rechnung ist bereits gebucht."
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                }
             },
             onUpdateReminder = { invoice, level -> viewModel.updateReminderLevel(invoice, level) }
         )
@@ -169,8 +191,11 @@ class InvoicesFragment : Fragment() {
         ).show()
     }
 
+    /** Bestehende Rechnungen behalten ihren Steuermodus, auch wenn die Einstellung wechselt. */
+    private fun currentShowVat(): Boolean = editingInvoice?.showVat ?: prefs.showMwst
+
     private fun applyMwstVisibility() {
-        val show = prefs.showMwst
+        val show = currentShowVat()
         binding.layoutTax.visibility = if (show) View.VISIBLE else View.GONE
         if (!show) binding.inputTax.setText("0")
     }
@@ -231,7 +256,7 @@ class InvoicesFragment : Fragment() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             layoutParams = LinearLayout.LayoutParams(50.dpToPx(), LinearLayout.LayoutParams.WRAP_CONTENT)
             setText(taxRate)
-            visibility = if (prefs.showMwst) View.VISIBLE else View.GONE
+            visibility = if (currentShowVat()) View.VISIBLE else View.GONE
             addTextChangedListener { updateNetSummary() }
         }
 
@@ -271,13 +296,12 @@ class InvoicesFragment : Fragment() {
     }
 
     private fun updateNetSummary() {
-        val items = collectItems()
-        val net   = items.sumOf { it.qty * it.unitPrice }
-        val gross = if (prefs.showMwst) items.sumOf { it.qty * it.unitPrice * (1 + it.taxRate / 100.0) } else net
-        binding.textNetTotal.text = if (prefs.showMwst)
-            "Netto: ${"%.2f".format(net)} € | Brutto: ${"%.2f".format(gross)} €"
+        val showVat = currentShowVat()
+        val totals  = InvoiceTotals.calculate(collectItems(), showVat)
+        binding.textNetTotal.text = if (showVat)
+            "Netto: ${"%.2f".format(totals.net)} € | Brutto: ${"%.2f".format(totals.gross)} €"
         else
-            "Gesamt: ${"%.2f".format(net)} €"
+            "Gesamt: ${"%.2f".format(totals.net)} €"
     }
 
     private fun serializeItems(items: List<InvoiceLineItem>): String {
@@ -322,8 +346,10 @@ class InvoicesFragment : Fragment() {
 
     private fun startEditing(invoice: Invoice) {
         editingInvoice = invoice
+        applyMwstVisibility()
         binding.inputNumber.setText(invoice.number)
         binding.inputDate.setText(invoice.date)
+        binding.inputDeliveryDate.setText(invoice.deliveryDate)
         binding.inputDueDate.setText(invoice.dueDate)
         binding.inputPaymentDate.setText(invoice.paymentDate)
         binding.inputCustomer.setText(invoice.customer)
@@ -346,9 +372,9 @@ class InvoicesFragment : Fragment() {
         else items.forEach { item ->
             addItemRow(
                 item.description,
-                "%.2f".format(item.unitPrice),
-                "%.2f".format(item.qty),
-                "%.0f".format(item.taxRate)
+                plainNumber(item.unitPrice),
+                plainNumber(item.qty),
+                plainNumber(item.taxRate)
             )
         }
 
@@ -356,8 +382,13 @@ class InvoicesFragment : Fragment() {
         binding.btnCancelEdit.visibility = View.VISIBLE
     }
 
+    /** Ohne Rundung, damit Bearbeiten weder Mengen noch Preise oder Steuersätze verändert. */
+    private fun plainNumber(value: Double): String =
+        BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
     private fun cancelEditing() {
         editingInvoice = null
+        applyMwstVisibility()
         clearForm()
         binding.btnAddInvoice.text       = "Rechnung hinzufügen"
         binding.btnCancelEdit.visibility = View.GONE
@@ -376,17 +407,23 @@ class InvoicesFragment : Fragment() {
         val buyerReference = binding.inputBuyerReference.text.toString().trim()
         val customerEmail   = binding.inputCustomerEmail.text.toString().trim()
         val status          = (binding.inputStatus as AutoCompleteTextView).text.toString().trim()
-        val items           = collectItems()
+        val deliveryDate    = binding.inputDeliveryDate.text.toString().trim()
+        val items           = collectItems().filterNot { it.description.isEmpty() && it.unitPrice == 0.0 }
+        val showVat         = currentShowVat()
 
         if (number.isEmpty() || date.isEmpty() || customer.isEmpty()) {
             Toast.makeText(requireContext(), "Bitte alle Pflichtfelder ausfüllen", Toast.LENGTH_SHORT).show()
             return
         }
-        if (items.isEmpty() || items.all { it.description.isEmpty() && it.unitPrice == 0.0 }) {
+        if (items.isEmpty()) {
             Toast.makeText(requireContext(), "Bitte mindestens eine Position hinzufügen", Toast.LENGTH_SHORT).show()
             return
         }
 
+        if (deliveryDate.isEmpty()) {
+            Toast.makeText(requireContext(), "Bitte das Liefer-/Leistungsdatum angeben.", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (status.equals("Bezahlt", ignoreCase = true) && paymentDate.isBlank()) {
             Toast.makeText(requireContext(), "Bitte das Zahlungsdatum für bezahlte Rechnungen angeben.", Toast.LENGTH_SHORT).show()
             return
@@ -396,78 +433,81 @@ class InvoicesFragment : Fragment() {
             return
         }
 
-        val net = items.sumOf { it.qty * it.unitPrice }
-        val gross = if (prefs.showMwst) items.sumOf { it.qty * it.unitPrice * (1 + it.taxRate / 100.0) } else net
-        if (!net.isFinite() || !gross.isFinite() || gross <= 0.0) {
+        val totals = InvoiceTotals.calculate(items, showVat)
+        val net    = totals.net.toDouble()
+        val gross  = totals.gross.toDouble()
+        if (gross <= 0.0) {
             Toast.makeText(requireContext(), "Der Rechnungsbetrag muss größer 0 sein.", Toast.LENGTH_SHORT).show()
             return
         }
-        val avgTax = if (net > 0 && prefs.showMwst) ((gross - net) / net) * 100.0 else 0.0
-        val itemsJson = serializeItems(items)
 
-        if (editingInvoice != null) {
-            viewModel.update(
-                editingInvoice!!.copy(
-                    number          = number,
-                    date            = date,
-                    dueDate         = dueDate,
-                    paymentDate     = paymentDate,
-                    customer        = customer,
-                    customerAddress = customerAddress,
-                    customerPostalCode = customerPostalCode,
-                    customerCity = customerCity,
-                    customerCountry = customerCountry,
-                    buyerReference = buyerReference,
-                    customerEmail   = customerEmail,
-                    netAmount       = net,
-                    taxRate         = avgTax,
-                    grossAmount     = gross,
-                    status          = status.lowercase(),
-                    items           = itemsJson
-                )
-            )
-            cancelEditing()
-        } else {
-            prefs.lastInvoiceNumber = maxOf(prefs.lastInvoiceNumber, number.substringAfterLast("-").toIntOrNull() ?: prefs.lastInvoiceNumber)
-            viewModel.add(
-                Invoice(
-                    number          = number,
-                    date            = date,
-                    dueDate         = dueDate,
-                    paymentDate     = paymentDate,
-                    customer        = customer,
-                    customerAddress = customerAddress,
-                    customerPostalCode = customerPostalCode,
-                    customerCity = customerCity,
-                    customerCountry = customerCountry,
-                    buyerReference = buyerReference,
-                    customerEmail   = customerEmail,
-                    netAmount       = net,
-                    taxRate         = avgTax,
-                    grossAmount     = gross,
-                    status          = status.lowercase(),
-                    items           = itemsJson
-                )
-            )
-            clearForm()
-        }
+        val existing = editingInvoice
+        val base = existing ?: Invoice(
+            number = number, date = date, customer = customer,
+            netAmount = net, taxRate = 0.0, grossAmount = gross, status = status.lowercase()
+        )
+        val invoice = base.copy(
+            number             = number,
+            date               = date,
+            deliveryDate       = deliveryDate,
+            dueDate            = dueDate,
+            paymentDate        = paymentDate,
+            customer           = customer,
+            customerAddress    = customerAddress,
+            customerPostalCode = customerPostalCode,
+            customerCity       = customerCity,
+            customerCountry    = customerCountry,
+            buyerReference     = buyerReference,
+            customerEmail      = customerEmail,
+            netAmount          = net,
+            taxRate            = if (showVat) (gross - net) / net * 100.0 else 0.0,
+            grossAmount        = gross,
+            status             = status.lowercase(),
+            items              = serializeItems(items),
+            showVat            = showVat
+        )
 
+        binding.btnAddInvoice.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launch {
-            val existing = customerRepository.customers.first()
-                .any { it.name.equals(customer, ignoreCase = true) }
-            if (!existing && customer.isNotEmpty()) {
-                customerRepository.add(Customer(
-                    name    = customer,
-                    address = customerAddress,
-                    city = listOf(customerPostalCode, customerCity).filter { it.isNotBlank() }.joinToString(" "),
-                    email   = customerEmail
-                ))
+            try {
+                val numberChanged = existing?.number != number
+                if (numberChanged && viewModel.isNumberTaken(number, invoice.id)) {
+                    Toast.makeText(requireContext(), "Die Rechnungsnummer $number ist schon vergeben.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                viewModel.save(invoice)
+                if (existing == null) {
+                    prefs.lastInvoiceNumber = maxOf(
+                        prefs.lastInvoiceNumber,
+                        number.substringAfterLast("-").toIntOrNull() ?: 0
+                    )
+                    clearForm()
+                } else {
+                    cancelEditing()
+                }
+                rememberCustomer(invoice)
+            } finally {
+                _binding?.btnAddInvoice?.isEnabled = true
             }
         }
     }
 
+    private suspend fun rememberCustomer(invoice: Invoice) {
+        val known = customerRepository.customers.first()
+            .any { it.name.equals(invoice.customer, ignoreCase = true) }
+        if (known) return
+        customerRepository.add(Customer(
+            name    = invoice.customer,
+            address = invoice.customerAddress,
+            city    = listOf(invoice.customerPostalCode, invoice.customerCity)
+                .filter { it.isNotBlank() }.joinToString(" "),
+            email   = invoice.customerEmail
+        ))
+    }
+
     private fun clearForm() {
         binding.inputDate.text?.clear()
+        binding.inputDeliveryDate.text?.clear()
         binding.inputDueDate.text?.clear()
         binding.inputPaymentDate.text?.clear()
         binding.inputCustomer.text?.clear()
@@ -489,6 +529,7 @@ class InvoicesFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        editingInvoice = null
         _binding = null
     }
 }

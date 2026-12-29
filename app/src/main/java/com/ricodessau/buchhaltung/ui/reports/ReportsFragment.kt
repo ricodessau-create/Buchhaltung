@@ -52,7 +52,7 @@ class ReportsFragment : Fragment() {
 
         binding.btnExportEuer.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                val transactions = viewModel.transactions.first()
+                val transactions = viewModel.loadMonth()
                 val month = viewModel.displayMonth.first()
                 val company = CompanyPreferences(requireContext())
                 val html = EuerExporter.generateMonthHtml(transactions, month, company)
@@ -62,14 +62,22 @@ class ReportsFragment : Fragment() {
 
         binding.btnExportEuerYear.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                val transactions = viewModel.yearTransactions.first()
-                val year = viewModel.year.first()
+                val transactions = viewModel.loadYear()
+                val year = viewModel.currentYear
                 val company = CompanyPreferences(requireContext())
                 val html = EuerExporter.generateYearHtml(transactions, year, company)
                 exportAndShareEuer(html, "EUER_Jahr_$year")
             }
         }
 
+        viewLifecycleOwner.lifecycleScope.launch {
+            db.invoiceDao().countPaidWithoutBooking().collectLatest { count ->
+                binding.textUnbookedInvoices.visibility = if (count > 0) View.VISIBLE else View.GONE
+                binding.textUnbookedInvoices.text =
+                    "$count bezahlte Rechnung(en) aus einer älteren Version sind nicht automatisch gebucht. " +
+                    "Falls sie hier fehlen: Rechnung lange drücken und „Als Einnahme buchen“ wählen."
+            }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.displayMonth.collectLatest { binding.textPeriod.text = it }
         }

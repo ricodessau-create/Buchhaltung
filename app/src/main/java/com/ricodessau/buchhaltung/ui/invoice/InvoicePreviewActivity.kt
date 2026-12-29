@@ -8,6 +8,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.WebView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import com.google.android.material.appbar.MaterialToolbar
@@ -15,9 +16,11 @@ import com.google.android.material.button.MaterialButton
 import com.ricodessau.buchhaltung.R
 import com.ricodessau.buchhaltung.ui.escapeHtml
 import com.ricodessau.buchhaltung.data.CompanyPreferences
+import com.ricodessau.buchhaltung.data.invoice.InvoiceBooking
 import org.json.JSONArray
 import java.io.File
 import java.math.BigDecimal
+import kotlin.math.abs
 
 class InvoicePreviewActivity : AppCompatActivity() {
 
@@ -29,6 +32,8 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
         val number          = intent.getStringExtra("invoice_number")           ?: ""
         val date            = intent.getStringExtra("invoice_date")             ?: ""
+        val deliveryDate    = intent.getStringExtra("invoice_delivery_date")    ?: ""
+        val showVat         = intent.getBooleanExtra("invoice_show_vat", true)
         val dueDate         = intent.getStringExtra("invoice_due_date")         ?: ""
         val paymentDate     = intent.getStringExtra("invoice_payment_date")     ?: ""
         val customer        = intent.getStringExtra("invoice_customer")         ?: ""
@@ -39,7 +44,6 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val buyerReference = intent.getStringExtra("invoice_buyer_reference") ?: ""
         val customerEmail   = intent.getStringExtra("invoice_customer_email")   ?: ""
         val net             = intent.getDoubleExtra("invoice_net",   0.0)
-        val tax             = intent.getDoubleExtra("invoice_tax",  19.0)
         val gross           = intent.getDoubleExtra("invoice_gross", 0.0)
         val status          = intent.getStringExtra("invoice_status")           ?: ""
         val itemsJson       = intent.getStringExtra("invoice_items")            ?: ""
@@ -61,9 +65,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
         }
 
         val html = generateInvoiceHtml(
-            number, date, dueDate, paymentDate,
+            number, date, deliveryDate, dueDate, paymentDate,
             customer, customerAddress, customerPostalCode, customerCity, customerCountry,
-            customerEmail, net, tax, gross, status, itemsJson, reminderLevel, company
+            customerEmail, net, gross, status, itemsJson, reminderLevel, showVat, company
         )
         webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
 
@@ -71,9 +75,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnEmail).setOnClickListener { exportPdfAndShare(number) }
         findViewById<MaterialButton>(R.id.btnEInvoice).setOnClickListener {
             exportXRechnungAndShare(
-                number, date, dueDate, customer, customerAddress, customerPostalCode,
+                number, date, deliveryDate, dueDate, customer, customerAddress, customerPostalCode,
                 customerCity, customerCountry, customerEmail, buyerReference,
-                net, gross, itemsJson, company
+                net, gross, itemsJson, showVat, company
             )
         }
     }
@@ -111,14 +115,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
     }
 
     private fun generateInvoiceHtml(
-        number: String, date: String, dueDate: String, paymentDate: String,
+        number: String, date: String, deliveryDate: String, dueDate: String, paymentDate: String,
         customer: String, customerAddress: String, customerPostalCode: String,
         customerCity: String, customerCountry: String, customerEmail: String,
-        net: Double, tax: Double, gross: Double, status: String,
-        itemsJson: String, reminderLevel: Int,
+        net: Double, gross: Double, status: String,
+        itemsJson: String, reminderLevel: Int, showVat: Boolean,
         company: CompanyPreferences
     ): String {
-        val showMwst    = company.showMwst
         val statusColor = when (status.lowercase()) {
             "bezahlt", "paid"        -> "#16A34A"
             "storniert", "cancelled" -> "#DC2626"
@@ -132,39 +135,51 @@ class InvoicePreviewActivity : AppCompatActivity() {
         val footerParts = mutableListOf<String>()
         if (company.iban.isNotEmpty()) {
             footerParts += if (company.bank.isNotEmpty())
-                "IBAN: ${company.iban.escapeHtml()} (${company.bank.escapeHtml()})" else "IBAN: ${company.iban.escapeHtml()}"
+                "IBAN: ${company.iban} (${company.bank})" else "IBAN: ${company.iban}"
         }
-        if (company.taxId.isNotEmpty()) footerParts += "St-Nr.: ${company.taxId}"
+        if (company.taxId.isNotEmpty()) footerParts +=
+            (if (XRechnungUblGenerator.isGermanVatId(company.taxId)) "USt-IdNr.: " else "St-Nr.: ") + company.taxId
         val footerLine = footerParts.joinToString("  ·  ").escapeHtml()
 
         val items = deserializeItems(itemsJson)
-        val taxHeader   = if (showMwst) "<th class=\"right\">MwSt.</th>" else ""
+        val taxHeader   = if (showVat) "<th class=\"right\">MwSt.</th>" else ""
         val tableHeader = "<tr><th>Beschreibung</th><th class=\"right\">Menge</th><th class=\"right\">Einzelpreis</th>$taxHeader<th class=\"right\">Netto</th></tr>"
 
         val tableRows = if (items.isNotEmpty()) {
             items.joinToString("\n") { item ->
                 val lineNet  = item.qty * item.unitPrice
-                val taxCell  = if (showMwst) "<td class=\"right\">${"%.0f".format(item.taxRate)} %</td>" else ""
+                val taxCell  = if (showVat) "<td class=\"right\">${rateLabel(BigDecimal.valueOf(item.taxRate))}</td>" else ""
                 "<tr><td>${(item.description.ifEmpty { "–" }).escapeHtml()}</td>" +
                 "<td class=\"right\">${"%.2f".format(item.qty)}</td>" +
                 "<td class=\"right\">${"%.2f".format(item.unitPrice)} €</td>" +
                 "$taxCell<td class=\"right\">${"%.2f".format(lineNet)} €</td></tr>"
             }
         } else {
-            "<tr><td colspan=\"4\">Leistung gemäß Vereinbarung</td><td class=\"right\">${"%.2f".format(net)} €</td></tr>"
+            "<tr><td colspan=\"${if (showVat) 4 else 3}\">Leistung gemäß Vereinbarung</td><td class=\"right\">${"%.2f".format(net)} €</td></tr>"
         }
 
-        val taxAmount = gross - net
-        val mwstBlock = if (showMwst) """
-            <div class="totals-row"><span>MwSt. (gewichtet)</span><span>${"%.2f".format(taxAmount)} €</span></div>
+        val totals = InvoiceTotals.calculate(items, showVat)
+        // Ältere Rechnungen ohne Einzelpositionen: nur die gespeicherte Steuersumme zeigen.
+        val matchesStored = items.isNotEmpty() && abs(totals.gross.toDouble() - gross) <= 0.02
+        val taxRows = if (matchesStored) {
+            totals.taxLines.joinToString("\n") { line ->
+                "<div class=\"totals-row\"><span>MwSt. ${rateLabel(line.rate)} auf ${"%.2f".format(line.net)} €</span>" +
+                "<span>${"%.2f".format(line.tax)} €</span></div>"
+            }
+        } else {
+            "<div class=\"totals-row\"><span>MwSt.</span><span>${"%.2f".format(gross - net)} €</span></div>"
+        }
+        val mwstBlock = if (showVat) """
+            <div class="totals-row"><span>Nettobetrag</span><span>${"%.2f".format(net)} €</span></div>
+            $taxRows
             <div class="totals-row grand"><span>Gesamtbetrag (brutto)</span><span>${"%.2f".format(gross)} €</span></div>
         """.trimIndent() else """
             <div class="totals-row grand"><span>Gesamtbetrag</span><span>${"%.2f".format(net)} €</span></div>
         """.trimIndent()
 
-        val kleinunternehmerHinweis = if (!showMwst) """
+        val kleinunternehmerHinweis = if (!showVat) """
             <div style="margin-top:16px;font-size:11px;color:#6b7280;border:1px solid #e5e7eb;border-radius:6px;padding:10px;">
-              Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
+              Steuerfreier Umsatz nach § 19 UStG (Kleinunternehmerregelung).
             </div>
         """.trimIndent() else ""
 
@@ -174,6 +189,13 @@ class InvoicePreviewActivity : AppCompatActivity() {
             else -> ""
         }
 
+        val paymentText = when {
+            InvoiceBooking.isPaid(status) -> "Der Rechnungsbetrag wurde bereits bezahlt."
+            status.lowercase() in listOf("storniert", "cancelled") -> "Diese Rechnung wurde storniert."
+            dueDate.isNotEmpty() -> "Bitte überweisen Sie den Rechnungsbetrag bis zum ${dueDate.escapeHtml()}."
+            else -> "Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen."
+        }
+        val deliveryLine  = if (deliveryDate.isNotEmpty()) """<div class="label" style="margin-top:8px">Liefer-/Leistungsdatum</div><div class="value">${deliveryDate.escapeHtml()}</div>""" else ""
         val dueDateLine   = if (dueDate.isNotEmpty()) """<div class="label" style="margin-top:8px">Fällig am</div><div class="value">${dueDate.escapeHtml()}</div>""" else ""
         val paymentLine   = if (paymentDate.isNotEmpty()) """<div class="label" style="margin-top:8px;color:#16A34A">Bezahlt am</div><div class="value" style="color:#16A34A">${paymentDate.escapeHtml()}</div>""" else ""
         val customerBlock = buildString {
@@ -223,6 +245,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             <div class="invoice-meta">
               <div class="label">Rechnungsnummer</div><div class="value">${number.escapeHtml()}</div>
               <div class="label" style="margin-top:8px">Datum</div><div class="value">${date.escapeHtml()}</div>
+              $deliveryLine
               $dueDateLine
               $paymentLine
             </div>
@@ -233,22 +256,25 @@ class InvoicePreviewActivity : AppCompatActivity() {
           </div>
           <table><thead>$tableHeader</thead><tbody>$tableRows</tbody></table>
           <div class="totals">
-            <div class="totals-row"><span>Nettobetrag</span><span>${"%.2f".format(net)} €</span></div>
             $mwstBlock
           </div>
           $kleinunternehmerHinweis
           <div style="margin-top:16px"><span class="status-badge">${status.replaceFirstChar { it.uppercase() }.escapeHtml()}</span></div>
           <div class="footer">
-            Vielen Dank für Ihr Vertrauen. · Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen.
+            Vielen Dank für Ihr Vertrauen. · $paymentText
             ${if (footerLine.isNotEmpty()) "<br>$footerLine" else ""}
           </div>
         </div></body></html>
         """.trimIndent()
     }
 
+    private fun rateLabel(rate: BigDecimal): String =
+        rate.stripTrailingZeros().toPlainString().replace('.', ',') + " %"
+
     private fun exportXRechnungAndShare(
         number: String,
         date: String,
+        deliveryDate: String,
         dueDate: String,
         customer: String,
         customerStreet: String,
@@ -260,6 +286,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
         net: Double,
         gross: Double,
         itemsJson: String,
+        showVat: Boolean,
         company: CompanyPreferences
     ) {
         try {
@@ -275,6 +302,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
             val document = XRechnungDocument(
                 invoiceNumber = number,
                 issueDate = date,
+                deliveryDate = deliveryDate,
                 dueDate = dueDate,
                 buyerReference = buyerReference,
                 seller = XRechnungParty(
@@ -284,7 +312,9 @@ class InvoicePreviewActivity : AppCompatActivity() {
                     city = sellerCity,
                     countryCode = company.countryCode,
                     email = company.email,
-                    taxNumberOrVatId = company.taxId
+                    taxNumberOrVatId = company.taxId,
+                    contactName = company.contactPerson.ifBlank { company.name },
+                    phone = company.phone
                 ),
                 buyer = XRechnungParty(
                     name = customer,
@@ -302,7 +332,7 @@ class InvoicePreviewActivity : AppCompatActivity() {
                         taxRate = BigDecimal.valueOf(item.taxRate)
                     )
                 },
-                showVat = company.showMwst,
+                showVat = showVat,
                 iban = company.iban,
                 netAmount = BigDecimal.valueOf(net),
                 grossAmount = BigDecimal.valueOf(gross)
@@ -310,11 +340,11 @@ class InvoicePreviewActivity : AppCompatActivity() {
 
             val errors = XRechnungUblGenerator.validate(document)
             if (errors.isNotEmpty()) {
-                Toast.makeText(
-                    this,
-                    "E-Rechnung nicht erstellt:\n" + errors.joinToString("\n"),
-                    Toast.LENGTH_LONG
-                ).show()
+                AlertDialog.Builder(this)
+                    .setTitle("Für die E-Rechnung fehlt noch etwas")
+                    .setMessage(errors.joinToString("\n") { "• $it" })
+                    .setPositiveButton("OK", null)
+                    .show()
                 return
             }
 

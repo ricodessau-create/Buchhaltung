@@ -4,6 +4,7 @@ import java.io.File
 import java.math.BigDecimal
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,6 +13,7 @@ class XRechnungUblGeneratorTest {
     private fun sampleDocument() = XRechnungDocument(
         invoiceNumber = "TEST-2026-001",
         issueDate = "2026-12-10",
+        deliveryDate = "2026-12-09",
         dueDate = "2026-12-24",
         buyerReference = "KUNDENREFERENZ-001",
         seller = XRechnungParty(
@@ -21,7 +23,9 @@ class XRechnungUblGeneratorTest {
             city = "Berlin",
             countryCode = "DE",
             email = "rechnung@muster.example",
-            taxNumberOrVatId = "DE123456789"
+            taxNumberOrVatId = "DE123456789",
+            contactName = "Erika Muster",
+            phone = "+49 30 1234567"
         ),
         buyer = XRechnungParty(
             name = "Beispielkunde GmbH",
@@ -67,10 +71,57 @@ class XRechnungUblGeneratorTest {
             ).item(0).textContent
         )
 
-        val fixture = File("build/generated-xrechnung/valid-xrechnung.xml")
+        writeFixture("valid-xrechnung", document)
+    }
+
+    /** Weitere Praxisfälle, die die CI ebenfalls mit dem KoSIT-Validator prüft. */
+    @Test
+    fun writesFixturesForOtherTaxCases() {
+        val base = sampleDocument()
+        val taxNumberSeller = base.seller.copy(taxNumberOrVatId = "114/123/45678")
+        writeFixture("steuernummer", base.copy(seller = taxNumberSeller))
+        writeFixture(
+            "kleinunternehmer",
+            base.copy(seller = taxNumberSeller, showVat = false, grossAmount = BigDecimal("100.00"))
+        )
+        writeFixture(
+            "mehrere-steuersaetze",
+            base.copy(
+                lines = base.lines + XRechnungLine("Fachbuch", BigDecimal("3"), BigDecimal("9.99"), BigDecimal("7")),
+                netAmount = BigDecimal("129.97"),
+                grossAmount = BigDecimal("151.07")
+            )
+        )
+        writeFixture("altbestand-ohne-leistungsdatum", base.copy(deliveryDate = ""))
+    }
+
+    private fun writeFixture(name: String, document: XRechnungDocument) {
+        assertEquals(emptyList<String>(), XRechnungUblGenerator.validate(document))
+        val fixture = File("build/generated-xrechnung/$name.xml")
         fixture.parentFile?.mkdirs()
-        fixture.writeText(xml, Charsets.UTF_8)
-        assertTrue(fixture.isFile && fixture.length() > 0)
+        fixture.writeText(XRechnungUblGenerator.generate(document), Charsets.UTF_8)
+        assertTrue(fixture.length() > 0)
+    }
+
+    @Test
+    fun refusesMissingMandatorySellerAndPaymentData() {
+        val base = sampleDocument()
+        val errors = XRechnungUblGenerator.validate(
+            base.copy(
+                seller = base.seller.copy(contactName = "", phone = "", taxNumberOrVatId = ""),
+                buyer = base.buyer.copy(email = ""),
+                iban = ""
+            )
+        )
+        listOf("Ansprechpartner", "Telefonnummer", "Steuernummer", "IBAN", "E-Mail").forEach { field ->
+            assertTrue(field, errors.any { it.contains(field) })
+        }
+    }
+
+    @Test
+    fun checksIbanChecksum() {
+        assertTrue(XRechnungUblGenerator.isValidIban("DE89 3704 0044 0532 0130 00"))
+        assertFalse(XRechnungUblGenerator.isValidIban("DE88 3704 0044 0532 0130 00"))
     }
 
     @Test

@@ -28,7 +28,13 @@ rather than silently delete financial records.
 
 The transaction model stores the gross amount separately from the explicitly
 entered VAT amount. Existing transactions migrate with a VAT amount of zero;
-historical VAT must not be guessed from the gross total.
+historical VAT must not be guessed from the gross total. The only exception is the
+category "Vorsteuer (gezahlt)", where the recorded amount already was the VAT itself.
+
+Paid invoices create linked income transactions (net and collected VAT) on their
+payment date. Invoices that were already paid before database version 6 are not
+booked automatically, because they may have been entered by hand. They can be booked
+from the invoice's long-press menu. Each invoice keeps the VAT mode it was created with.
 
 ## Important tax notice
 

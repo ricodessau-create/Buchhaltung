@@ -1,6 +1,7 @@
 package com.ricodessau.buchhaltung.ui.invoice
 
 import java.math.BigDecimal
+import java.math.BigInteger
 import java.math.RoundingMode
 import java.util.Locale
 
@@ -11,7 +12,9 @@ data class XRechnungParty(
     val city: String,
     val countryCode: String,
     val email: String,
-    val taxNumberOrVatId: String = ""
+    val taxNumberOrVatId: String = "",
+    val contactName: String = "",
+    val phone: String = ""
 )
 
 data class XRechnungLine(
@@ -24,6 +27,7 @@ data class XRechnungLine(
 data class XRechnungDocument(
     val invoiceNumber: String,
     val issueDate: String,
+    val deliveryDate: String,
     val dueDate: String,
     val buyerReference: String,
     val seller: XRechnungParty,
@@ -59,9 +63,15 @@ object XRechnungUblGenerator {
         if (document.invoiceNumber.isBlank()) errors += "Rechnungsnummer fehlt."
         if (!isIsoDate(document.issueDate)) errors += "Rechnungsdatum muss im Format JJJJ-MM-TT vorliegen."
         if (document.dueDate.isNotBlank() && !isIsoDate(document.dueDate)) errors += "Fälligkeitsdatum ist ungültig."
+        if (document.deliveryDate.isNotBlank() && !isIsoDate(document.deliveryDate)) errors += "Liefer-/Leistungsdatum ist ungültig."
         if (document.buyerReference.isBlank()) errors += "Kundenreferenz bzw. Leitweg-ID fehlt."
         validateParty("Rechnungssteller", document.seller, errors)
         validateParty("Rechnungsempfänger", document.buyer, errors)
+        if (document.seller.contactName.isBlank()) errors += "Rechnungssteller: Ansprechpartner fehlt."
+        if (document.seller.phone.count { it.isDigit() } < 3) errors += "Rechnungssteller: Telefonnummer fehlt."
+        if (document.seller.taxNumberOrVatId.isBlank()) errors += "Rechnungssteller: Steuernummer oder USt-IdNr. fehlt."
+        if (document.iban.isBlank()) errors += "Rechnungssteller: IBAN fehlt."
+        else if (!isValidIban(document.iban)) errors += "Rechnungssteller: IBAN ist ungültig."
         if (document.lines.isEmpty()) errors += "Mindestens eine Rechnungsposition ist erforderlich."
         document.lines.forEachIndexed { index, line ->
             if (line.description.isBlank()) errors += "Beschreibung in Position ${index + 1} fehlt."
@@ -74,21 +84,11 @@ object XRechnungUblGenerator {
         if (document.netAmount <= BigDecimal.ZERO) errors += "Nettobetrag muss größer 0 sein."
         if (document.grossAmount <= BigDecimal.ZERO) errors += "Gesamtbetrag muss größer 0 sein."
 
-        val computedNet = document.lines.fold(BigDecimal.ZERO) { sum, line ->
-            sum + money(line.quantity.multiply(line.unitPrice))
-        }.setScale(2, RoundingMode.HALF_UP)
-        if (computedNet.subtract(money(document.netAmount)).abs() > BigDecimal("0.02")) {
+        val computed = InvoiceTotals.calculateLines(document.lines, document.showVat)
+        if (computed.net.subtract(money(document.netAmount)).abs() > BigDecimal("0.02")) {
             errors += "Positionssummen stimmen nicht mit dem gespeicherten Nettobetrag überein."
         }
-        val computedGross = if (document.showVat) {
-            document.lines.fold(BigDecimal.ZERO) { sum, line ->
-                val lineNet = money(line.quantity.multiply(line.unitPrice))
-                sum + lineNet + money(
-                    lineNet.multiply(line.taxRate).divide(BigDecimal("100"), 4, RoundingMode.HALF_UP)
-                )
-            }.setScale(2, RoundingMode.HALF_UP)
-        } else computedNet
-        if (computedGross.subtract(money(document.grossAmount)).abs() > BigDecimal("0.02")) {
+        if (computed.gross.subtract(money(document.grossAmount)).abs() > BigDecimal("0.02")) {
             errors += "Steuer- oder Gesamtsumme stimmt nicht mit dem gespeicherten Rechnungsbetrag überein."
         }
         return errors
@@ -98,7 +98,7 @@ object XRechnungUblGenerator {
         val errors = validate(document)
         require(errors.isEmpty()) { errors.joinToString("\n") }
 
-        val lineNets = document.lines.map { money(it.quantity.multiply(it.unitPrice)) }
+        val lineNets = document.lines.map { InvoiceTotals.lineNet(it) }
         val taxGroups = document.lines.indices
             .groupBy { index ->
                 val category = category(document.lines[index].taxRate, document.showVat)
@@ -147,11 +147,17 @@ object XRechnungUblGenerator {
             appendParty(document.buyer, false)
             append("</cac:Party></cac:AccountingCustomerParty>")
 
+            if (document.deliveryDate.isNotBlank()) {
+                append("<cac:Delivery>")
+                element("cbc:ActualDeliveryDate", document.deliveryDate)
+                append("</cac:Delivery>")
+            }
+
             if (document.iban.isNotBlank()) {
                 append("<cac:PaymentMeans>")
                 element("cbc:PaymentMeansCode", "58")
                 append("<cac:PayeeFinancialAccount>")
-                element("cbc:ID", document.iban.replace(" ", "").uppercase(Locale.ROOT))
+                element("cbc:ID", normalizeId(document.iban))
                 append("</cac:PayeeFinancialAccount></cac:PaymentMeans>")
             }
 
@@ -195,12 +201,6 @@ object XRechnungUblGenerator {
                 append("<cac:ClassifiedTaxCategory>")
                 element("cbc:ID", category)
                 element("cbc:Percent", decimal(if (category == "E") BigDecimal.ZERO else line.taxRate))
-                if (category == "E") {
-                    element(
-                        "cbc:TaxExemptionReason",
-                        "Steuerbefreiung nach § 19 UStG (Kleinunternehmerregelung)"
-                    )
-                }
                 append("<cac:TaxScheme>")
                 element("cbc:ID", "VAT")
                 append("</cac:TaxScheme></cac:ClassifiedTaxCategory>")
@@ -213,6 +213,14 @@ object XRechnungUblGenerator {
     }
 
     private fun StringBuilder.appendParty(party: XRechnungParty, seller: Boolean) {
+        val taxId = party.taxNumberOrVatId.trim()
+        val hasVatId = isGermanVatId(taxId)
+        if (seller && !hasVatId) {
+            // Ohne USt-IdNr. dient die Steuernummer auch als Verkäuferkennung (BR-CO-26).
+            append("<cac:PartyIdentification>")
+            element("cbc:ID", taxId)
+            append("</cac:PartyIdentification>")
+        }
         append("<cac:PartyName>")
         element("cbc:Name", party.name)
         append("</cac:PartyName>")
@@ -223,12 +231,11 @@ object XRechnungUblGenerator {
         append("<cac:Country>")
         element("cbc:IdentificationCode", party.countryCode.uppercase(Locale.ROOT))
         append("</cac:Country></cac:PostalAddress>")
-        val vatId = party.taxNumberOrVatId.replace(" ", "").uppercase(Locale.ROOT)
-        if (seller && Regex("^DE[0-9]{9}$").matches(vatId)) {
+        if (seller) {
             append("<cac:PartyTaxScheme>")
-            element("cbc:CompanyID", vatId)
+            element("cbc:CompanyID", if (hasVatId) normalizeId(taxId) else taxId)
             append("<cac:TaxScheme>")
-            element("cbc:ID", "VAT")
+            element("cbc:ID", if (hasVatId) "VAT" else "FC")
             append("</cac:TaxScheme></cac:PartyTaxScheme>")
         }
         append("<cac:PartyLegalEntity>")
@@ -236,6 +243,8 @@ object XRechnungUblGenerator {
         append("</cac:PartyLegalEntity>")
         if (party.email.isNotBlank()) {
             append("<cac:Contact>")
+            if (party.contactName.isNotBlank()) element("cbc:Name", party.contactName)
+            if (party.phone.isNotBlank()) element("cbc:Telephone", party.phone)
             element("cbc:ElectronicMail", party.email)
             append("</cac:Contact>")
         }
@@ -250,7 +259,7 @@ object XRechnungUblGenerator {
         if (party.email.isNotBlank() && !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(party.email)) {
             errors += "$label: E-Mail-Adresse ist ungültig."
         }
-        if (label == "Rechnungssteller" && party.email.isBlank()) {
+        if (party.email.isBlank()) {
             errors += "$label: E-Mail-Adresse als elektronische Adresse fehlt."
         }
     }
@@ -270,6 +279,20 @@ object XRechnungUblGenerator {
 
     private fun category(rate: BigDecimal, showVat: Boolean): String =
         if (!showVat) "E" else if (rate.compareTo(BigDecimal.ZERO) == 0) "Z" else "S"
+
+    fun isGermanVatId(value: String): Boolean =
+        Regex("^DE[0-9]{9}$").matches(normalizeId(value))
+
+    /** Prüfziffer nach ISO 7064 (Modulo 97). */
+    fun isValidIban(value: String): Boolean {
+        val iban = normalizeId(value)
+        if (!Regex("^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$").matches(iban)) return false
+        val digits = (iban.drop(4) + iban.take(4)).map { Character.getNumericValue(it) }.joinToString("")
+        return BigInteger(digits).mod(BigInteger.valueOf(97)) == BigInteger.ONE
+    }
+
+    private fun normalizeId(value: String): String =
+        value.filterNot { it.isWhitespace() }.uppercase(Locale.ROOT)
 
     private fun isIsoDate(value: String): Boolean =
         Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$").matches(value)

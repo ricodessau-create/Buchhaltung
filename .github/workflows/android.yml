@@ -42,7 +42,12 @@ jobs:
           curl -fsSL "https://repo1.maven.org/maven2/org/kosit/validator/1.6.3/validator-1.6.3-standalone.jar" -o .kosit/validator-1.6.3-standalone.jar
           curl -fsSL "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip" -o .kosit/configuration.zip
           unzip -q .kosit/configuration.zip -d .kosit/config
-          java -jar .kosit/validator-1.6.3-standalone.jar -s .kosit/config/scenarios.xml -r .kosit/config -h app/build/generated-xrechnung/valid-xrechnung.xml
+          mkdir -p .kosit/report
+          if ! java -jar .kosit/validator-1.6.3-standalone.jar -s .kosit/config/scenarios.xml -r .kosit/config -o .kosit/report app/build/generated-xrechnung/*.xml; then
+            echo "Verletzte Regeln:"
+            grep -hoE '\[(BR|PEPPOL|UBL)[^<]*' .kosit/report/*-report.xml | sort -u
+            exit 1
+          fi
 
       - name: Build Release APK & Bundle
         run: ./gradlew assembleRelease bundleRelease

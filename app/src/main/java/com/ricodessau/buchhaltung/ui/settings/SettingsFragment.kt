@@ -42,6 +42,7 @@ class SettingsFragment : Fragment() {
             }
         )
 
+        binding.inputContactPerson.setText(prefs.contactPerson)
         binding.inputPhone.setText(prefs.phone)
         binding.inputCompanyEmail.setText(prefs.email)
         binding.inputTaxId.setText(prefs.taxId)
@@ -61,6 +62,7 @@ class SettingsFragment : Fragment() {
             prefs.street = binding.inputStreet.text.toString().trim()
             prefs.postalCode = binding.inputPostalCode.text.toString().trim()
             prefs.city = binding.inputCity.text.toString().trim()
+            prefs.contactPerson = binding.inputContactPerson.text.toString().trim()
             prefs.phone = binding.inputPhone.text.toString().trim()
             prefs.email = binding.inputCompanyEmail.text.toString().trim()
             prefs.taxId = binding.inputTaxId.text.toString().trim()

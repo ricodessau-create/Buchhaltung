@@ -39,6 +39,14 @@ class TransactionAdapter(
             binding.textAmount.setTextColor(color)
 
             binding.root.setOnLongClickListener {
+                if (item.invoiceId != 0) {
+                    AlertDialog.Builder(binding.root.context)
+                        .setTitle("Automatische Buchung")
+                        .setMessage("Diese Buchung gehört zur Rechnung ${item.receiptNumber}. Bitte ändere oder lösche sie dort.")
+                        .setPositiveButton("OK", null)
+                        .show()
+                    return@setOnLongClickListener true
+                }
                 AlertDialog.Builder(binding.root.context)
                     .setTitle("Buchung löschen?")
                     .setMessage("Soll die Buchung vom ${item.date} über ${"%.2f".format(item.amount)} € wirklich gelöscht werden?")

@@ -16,9 +16,14 @@ class InvoicesViewModel(private val repository: InvoiceRepository) : ViewModel()
         emptyList()
     )
 
-    fun add(invoice: Invoice) {
-        viewModelScope.launch { repository.add(invoice) }
+    suspend fun isNumberTaken(number: String, excludeId: Int): Boolean =
+        repository.isNumberTaken(number, excludeId)
+
+    suspend fun save(invoice: Invoice) {
+        if (invoice.id == 0) repository.add(invoice) else repository.update(invoice)
     }
+
+    suspend fun bookPaid(invoice: Invoice): Boolean = repository.bookPaid(invoice)
 
     fun update(invoice: Invoice) {
         viewModelScope.launch { repository.update(invoice) }
